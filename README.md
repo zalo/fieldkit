@@ -57,7 +57,7 @@ These pictures are drawn from the design itself on the GPU, as in the viewer. No
 <table>
 <tr>
 <td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=bracket"><img src="docs/images/cells.webp" alt="A bracket from a STEP file, cut open. The cells of its gyroid filling shrink from 20 to 8 mm and grow again while the skin stays the same"></a><br><b>A parameter changes.</b> Gyroid in a STEP part, denser towards the mounting face, cells from 8 to 20 mm.</td>
-<td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=exchanger"><img src="docs/images/section.webp" alt="A cutting plane moves through a heat exchanger and shows one wavy wall that separates two channels, and the four ports"></a><br><b>A section moves through a heat exchanger.</b> One gyroid wall separates two channels, each with two ports.</td>
+<td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=exchanger"><img src="docs/images/section.webp" alt="A cutting plane moves through a heat exchanger and shows one wavy wall with orange channels on one side and blue ones on the other, each with its own two ports"></a><br><b>A section moves through a heat exchanger.</b> Orange and blue are two fluids that never meet: one gyroid wall between them, and each port opens to one side only.</td>
 </tr>
 <tr>
 <td><img src="docs/images/seam.webp" alt="A pod with a pierced gyroid wall comes apart in the middle and closes again. The blue half has a tongue along the seam, the orange half a groove"><br><b>One part, two prints.</b> <code>fk.split</code> makes the seam solid, with a tongue and a groove, and the lattice runs on across it.</td>
@@ -82,7 +82,7 @@ Each picture opens the sample in the viewer. All of them are made by [examples/w
 </tr>
 <tr>
 <td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=bracket"><img src="docs/images/bracket.webp" alt="A bracket cut open along its front: a wavy gyroid fills it around the bore"></a><br><b>Lightweight bracket.</b> A STEP part with a skin and a gyroid core that is denser towards the mounting face.</td>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=exchanger"><img src="docs/images/exchanger.webp" alt="A rounded box with four ports, cut open. Wavy walls fill it"></a><br><b>Heat exchanger.</b> Two channels with two ports each, divided by one gyroid wall.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=exchanger"><img src="docs/images/exchanger.webp" alt="A rounded box with four ports, cut open. A wavy wall fills it, orange on one side and blue on the other"></a><br><b>Heat exchanger.</b> Two fluids on the two sides of one gyroid wall. Plates at the ports close the channels of the other fluid.</td>
 <td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=arm"><img src="docs/images/arm.webp" alt="A holder with a wall plate and an eye, filled with a smooth surface and coloured by stress"></a><br><b>Holder for 1,500 N.</b> A smooth cellular filling with cells and walls set by the computed stress.</td>
 </tr>
 <tr>

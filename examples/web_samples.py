@@ -18,12 +18,14 @@ def loaded():
     most = .1 * 92 / r.deflection; return r.deformed(fk.param("deform", round(most / 2, -1), min=0, max=round(most, -1), unit="x")).named("Bracket under load, coloured by stress")
 
 
-def exchanger():
-    """Two separate flow channels divided by one gyroid wall, inside a rounded case with four ports."""
-    cell = fk.param("cell", 14., min=8, max=24, unit="mm"); wall = fk.param("wall", 1.2, min=.6, max=3, unit="mm"); port = fk.param("port", 6., min=3, max=9, unit="mm")
-    case = fk.box(80, 44, 44, round=6); shell = case.shell(2.4); core = fk.gyroid(cell, wall) & case; pipe = lambda x, s: fk.cylinder(port, 26).move(x, 0, s * 30); body = shell | core
-    for x, s in ((-28, 1), (28, 1), (-28, -1), (28, -1)): body = body.union(fk.cylinder(port + 2, 14).move(x, 0, s * 27), round=2).subtract(pipe(x, s))
-    return body.named("Gyroid heat exchanger")
+def exchanger(parts=False):
+    """Two fluids that never meet, on the two sides of one gyroid wall. Orange runs from end to end; blue enters at the top and leaves at the bottom, the other way. Where a port opens into the core, a plate closes the channels of the other fluid."""
+    cell = fk.param("cell", 14., min=10, max=20, unit="mm"); wall = fk.param("wall", 1.2, min=.6, max=2, unit="mm"); port = fk.param("port", 6., min=3, max=7, unit="mm")
+    case = fk.box(96, 44, 44, round=6); room = case.offset(-2.4); side = lambda d: fk.gyroid(cell, solid=d)   # one side of the gyroid, moved outwards by d
+    ends = room & ~fk.slab("x", -37, 37); pockets = room & (fk.box(17, 60, 20).move(23, 0, 24) | fk.box(17, 60, 20).move(-23, 0, -24))   # where each fluid spreads over its channels
+    pipe = lambda r, l: (fk.cylinder(r, l).rotate(90, "y").move(-50, 0, 0) | fk.cylinder(r, l).rotate(90, "y").move(50, 0, 0), fk.cylinder(r, l).move(23, 0, 24) | fk.cylinder(r, l).move(-23, 0, -24)); stub, bore = pipe(port + 2, 14), pipe(port, 16)
+    hot = ends | (room & ~side(wall / 2) & ~pockets.offset(wall)) | bore[0]; cold = pockets | (room & side(-wall / 2) & ~ends.offset(wall)) | bore[1]; hull = case.union(stub[0] | stub[1], round=2)
+    b = (hull - hot - cold).color(fk.where(fk.maximum(hull.field + 1, fk.minimum(hot.field, cold.field) - .12) > 0, GREY, fk.where(hot.field < cold.field, FOLLOWS, STRAIGHT))).named("Gyroid heat exchanger"); return (b, hot, cold) if parts else b
 
 
 def pad():
