@@ -4,7 +4,7 @@ import io, re, warnings, zipfile
 from pathlib import Path
 import numpy as np, pytest
 import fieldkit as fk
-from fieldkit import graph as G
+from fieldkit import graph as G, native as N
 
 ROOT = Path(__file__).resolve().parents[1]; STEP = ROOT / "examples/step/machined_bracket.step"; SPECS = Path(os.environ.get("FIELDKIT_3MF_SPECS", "3mf-specs-not-given")); R = np.random.default_rng(1)
 
@@ -104,3 +104,9 @@ def test_command_line(tmp_path, capsys):
     c, o = run("info", f); assert c == 0 and json.loads(o.out)["parameters"]["wall"]["value"] == 1; c, o = run("measure", f, "wall=2"); r = json.loads(o.out)["tray"]; assert r["volume"] == pytest.approx(20 * 12 * 8 - 16 * 8 * 4, rel=1e-3) and r["thickness"]["min"] == pytest.approx(2, abs=.02)
     c, o = run("convert", f, tmp_path / "b.3mf", "wall=2", "--no-mesh"); assert c == 0 and fk.load(tmp_path / "b.3mf").params["wall"]["value"] == 2 and (tmp_path / "b.3mf").stat().st_size < 6000; assert run("convert", f, tmp_path / "b.stl", "--cells", 40)[0] == 0 and fk.mesh(tmp_path / "b.stl").mesh().closed()
     assert run("preview", f, tmp_path / "p.png", "--cut", "y=1", "--size", 200)[0] == 0 and (tmp_path / "p.png").stat().st_size > 2000; c, o = run("source", f); assert "def tray" in o.out or "fk.box" in o.out or "def box" in o.out; c, o = run("info", f, "nope=1"); assert c == 1 and "wall" in o.err
+
+
+def test_bounds_in_the_file_hold_the_whole_shape():
+    """Programs that follow the specification cut the shape off at the bounding mesh. Thin struts at the edge must not fall through"""
+    b = fk.sphere(20) | fk.beams([(0, 0, 0), (0, 0, 60), (55, 0, 60)], [(0, 1), (1, 2)], .15); d = N.read(fk.save(None, b, mesh=False)); m = next(r for r in d[0]["models"][0]["resources"] if r["kind"] == "mesh" and r["attrs"].get("type") == "other")
+    v = d[1][m["vertices"]].reshape(-1, 3); assert v[:, 2].max() >= 60.15 and v[:, 0].max() >= 55.15 and v[:, 2].max() < 64

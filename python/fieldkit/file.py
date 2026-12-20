@@ -91,8 +91,8 @@ def save(path, *bodies, h=None, mesh=True, field=True, step=True, title=None, me
             for k, p in b.params.items():
                 if vals.setdefault(k, p["value"]) != p["value"]: raise ValueError(f"two bodies use different values for the parameter {k!r}; save them to separate files or give the parameters different names")
         B = Builder(vals); steps = {}
-        for k, b in enumerate(bodies):
-            lo, hi = b.extent(engine); pad = .02 * float((hi - lo).max()); free = bool(b.params); name = b.name or f"body {k + 1}"
+        for k, b in enumerate(bodies):   # box() and not extent(): thin struts fall through its coarse mesh, and other programs cut the shape off at this box
+            lo, hi = b.box(engine); pad = .02 * float((hi - lo).max()); free = bool(b.params); name = b.name or f"body {k + 1}"
             out = {"distance": b.field} | ({"color": b.color_} if b.color_ is not None else {}) | {f"property_{i}": v for i, v in enumerate(b.props.values())}; f = B.fid(Function(name, [("pos", V, None)], out)); ls = {"functionid": f, "channel": "distance", "minfeaturesize": 0, "meshbboxonly": True}
             if b.color_ is not None or b.props:
                 q = B.new(); B.res.append({"kind": "xml", "id": q, "tag": "v:volumedata", "attrs": {"id": str(q)}, "children": ([{"tag": "v:color", "attrs": {"functionid": str(f), "channel": "color"}}] if b.color_ is not None else []) + [{"tag": "v:property", "attrs": {"name": f"fk:{_name(n)}", "functionid": str(f), "channel": f"property_{i}"}} for i, n in enumerate(b.props)]}); ls["volumeid"] = q

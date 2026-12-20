@@ -21,7 +21,7 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: python native/make.py wasm
       - run: python -m pytest -q --durations=15
-      - run: node --test js/test/
+      - run: node --test js/test/*.test.js
       - run: python tools/api_docs.py --check
 
   systems:   # the core built from source, and everything that needs neither CAD nor a browser

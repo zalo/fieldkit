@@ -17,7 +17,7 @@ python native/make.py wasm
 
 ```bash
 python -m pytest
-node --test js/test/
+node --test js/test/*.test.js
 python tools/api_docs.py --check
 ```
 

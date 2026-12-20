@@ -220,6 +220,6 @@ def finger(parts=False):
 
 MADE = dict.fromkeys(("socket", "cushion", "cover", "struts", "brace", "armadillo", "ball", "mouse", "pad", "foam", "contour"), "Nylon PA12") | dict.fromkeys(("head", "split", "knee", "finger", "fibres", "foot"), "TPU 95A")
 if __name__ == "__main__":
-  for f in (optimised, contour, mouse, bends, fibres, head, split, knee, finger, socket, cushion, cover, struts, foot, brace, armadillo, ball, arm, loaded, bracket, exchanger, pad, foam, duct, plate):
+  for f in (optimised, contour, mouse, bends, fibres, knee, finger, socket, cushion, cover, struts, foot, brace, armadillo, ball, arm, loaded, bracket, exchanger, pad, foam, duct, plate, head, split):
     if only and f.__name__ not in only: continue
     b = f(); n = b.save(out / f"{f.__name__}.3mf", title=b.name, metadata={"Description": f.__doc__, "material": MADE.get(f.__name__, "AlSi10Mg")}); print(f"{f.__name__:10} {n / 1e6:5.2f} MB  {b.mesh()}")

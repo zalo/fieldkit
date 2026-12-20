@@ -38,4 +38,4 @@ Measured on a Ryzen 9 9950X (32 threads) and, for the browser, one thread of the
 
 A plain mesh of one million triangles is written in 28 ms and read in 61 ms; lib3mf 2.5 takes 884 and 936 ms on the same machine.
 
-`tests/` covers distances, volumes, round trips, the published XML schemas, lib3mf, and agreement of the engines and of Python with JavaScript: `python -m pytest` and `node --test js/test/`.
+`tests/` covers distances, volumes, round trips, the published XML schemas, lib3mf, and agreement of the engines and of Python with JavaScript: `python -m pytest` and `node --test js/test/*.test.js`.
