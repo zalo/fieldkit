@@ -17,18 +17,26 @@ def cache_dir():
     d = Path(os.environ.get("FIELDKIT_CACHE") or Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "fieldkit"); d.mkdir(parents=True, exist_ok=True); return d
 
 
+def _gone(f):
+    try: f.unlink(missing_ok=True)
+    except OSError: pass   # Windows: open in another program
+
+
 def cached(key, make, limit=4 << 30):
     """dict of arrays from the disk cache, made with make() the first time. The oldest entries go when the cache exceeds `limit` bytes."""
     f = cache_dir() / f"{key}-v{VERSION}.npz"
     if f.exists():
         try:
-            with np.load(f, allow_pickle=False) as z: r = {k: z[k] for k in z.files}
+            with open(f, "rb") as o, np.load(o, allow_pickle=False) as z: r = {k: z[k] for k in z.files}   # opened here, so that it is closed again when it is damaged: Windows deletes no open file
             os.utime(f); return r
-        except Exception: f.unlink(missing_ok=True)   # cut off or from another version
+        except Exception: _gone(f)   # cut off or from another version
     r = make(); h, tmp = tempfile.mkstemp(dir=f.parent, suffix=".tmp"); os.close(h)
-    with open(tmp, "wb") as o: np.savez(o, **r)
-    os.replace(tmp, f); fs = sorted(f.parent.glob("*.npz"), key=lambda p: p.stat().st_mtime); size = sum(p.stat().st_size for p in fs)
-    while size > limit and len(fs) > 1: size -= fs[0].stat().st_size; fs.pop(0).unlink(missing_ok=True)
+    try:
+        with open(tmp, "wb") as o: np.savez(o, **r)
+        os.replace(tmp, f)
+    except OSError: _gone(Path(tmp)); return r   # disk full, or another program reads the entry right now: go on without the cache
+    fs = [(q.stat(), q) for q in f.parent.glob("*.npz") if q.exists()]; fs.sort(key=lambda q: q[0].st_mtime); size = sum(q.st_size for q, _ in fs)
+    while size > limit and len(fs) > 1: q, old = fs.pop(0); size -= q.st_size; _gone(old)
     return r
 
 

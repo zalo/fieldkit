@@ -61,7 +61,7 @@ def test_triangle_ribs_close():
 def test_honeycomb():
     h = fk.honeycomb(10, 1.); p = np.random.default_rng(0).uniform(-30, 30, (200000, 3)); assert (h(p) < 0).mean() == pytest.approx(1 - .9 ** 2, abs=.004)
     assert h([(0, 0, 0), (5, 0, 3), (10, 0, 7), (5, 10 * 3 ** .5 / 2, 0)]) == pytest.approx([4.5, -.5, 4.5, 4.5], abs=1e-4)
-    import build123d as bd
+    bd = pytest.importorskip("build123d")
     f = max(bd.Cylinder(17, 30).faces(), key=lambda f: f.area); m = fk.cells_on(f, (6, 6 * 3 ** .5, 3), layers=1, side="out"); b = fk.honeycomb(m, .8); t = b.thickness(4000); assert .7 < t["median"] < .9 and b.mesh(.4).closed()
 
 
