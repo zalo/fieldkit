@@ -1,0 +1,26 @@
+# built or generated
+*.so
+*.pdb
+*.lib
+*.wasm
+__pycache__/
+*.egg-info/
+/build/
+/dist/
+/web/dist/
+/web/public/
+/site/
+/research/bench/step/
+/research/bench/preview/
+/research/results/tmp/
+/research/web/public/
+/research/native/nvdb_baseline
+
+# local
+.venv/
+node_modules/
+.pytest_cache/
+.vscode/
+.idea/
+.DS_Store
+.fieldkit-tree

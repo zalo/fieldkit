@@ -1,0 +1,25 @@
+{
+ "name": "strut_lattice_bcc_cubic",
+ "category": "thinwall",
+ "notes": "91 spherical nodes and 360 struts of 1.6 mm diameter (2% of diagonal) in 7 directions: genus 270, all-analytic curved faces, triply periodic, thin features everywhere and no large flat region.",
+ "solids": 1,
+ "faces": 451,
+ "edges": 1267,
+ "surface_types": {
+  "SPHERE": 91,
+  "CYLINDER": 360
+ },
+ "bbox": [
+  -1.84,
+  -1.84,
+  -1.84,
+  43.84,
+  43.84,
+  43.84
+ ],
+ "diagonal": 79.12008088974632,
+ "volume": 9159.994025159938,
+ "area": 19648.6918066157,
+ "step_bytes": 6512956,
+ "tris": 204010
+}

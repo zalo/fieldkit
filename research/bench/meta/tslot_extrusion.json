@@ -1,0 +1,25 @@
+{
+ "name": "tslot_extrusion",
+ "category": "prismatic",
+ "notes": "Pure 2.5D prism: field is exactly translation-invariant along Z away from the ends (tests Z-prediction), with a busy cross-section of re-entrant undercuts, closed-section cavities, thin 45-degree webs and 0.4-0.6 mm radii.",
+ "solids": 1,
+ "faces": 123,
+ "edges": 363,
+ "surface_types": {
+  "PLANE": 62,
+  "CYLINDER": 61
+ },
+ "bbox": [
+  -20.0,
+  -20.0,
+  0.0,
+  20.0,
+  20.0,
+  120.0
+ ],
+ "diagonal": 132.664991614216,
+ "volume": 87543.25105554961,
+ "area": 53588.45090597101,
+ "step_bytes": 455639,
+ "tris": 3868
+}

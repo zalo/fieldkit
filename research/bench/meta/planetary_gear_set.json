@@ -1,0 +1,28 @@
+{
+ "name": "planetary_gear_set",
+ "category": "multiscale",
+ "notes": "48-solid assembly: 0.02 mm needle roller clearance and 0.1 mm tooth backlash inside a 68 mm gear set; many near-contact gaps",
+ "solids": 48,
+ "faces": 1214,
+ "edges": 3304,
+ "surface_types": {
+  "CYLINDER": 688,
+  "PLANE": 266,
+  "EXTRUSION": 252,
+  "CONE": 6,
+  "TORUS": 2
+ },
+ "bbox": [
+  -34.0,
+  -34.0,
+  -16.8,
+  34.0,
+  34.0,
+  27.0
+ ],
+ "diagonal": 105.67137739236676,
+ "volume": 31871.24480430267,
+ "area": 24623.23011024454,
+ "step_bytes": 7042804,
+ "tris": 149466
+}

@@ -1,0 +1,27 @@
+{
+ "name": "ergonomic_mouse_body",
+ "category": "freeform",
+ "notes": "Bulky hand-shaped solid bounded by doubly curved B-spline sides and top (smooth, low-frequency field) interrupted by a 1 mm button groove following the surface and a wheel with 1.2 mm side gaps.",
+ "solids": 1,
+ "faces": 48,
+ "edges": 115,
+ "surface_types": {
+  "BSPLINE": 14,
+  "PLANE": 18,
+  "CYLINDER": 14,
+  "TORUS": 2
+ },
+ "bbox": [
+  -31.29166,
+  -60.5545,
+  -0.0,
+  29.65374,
+  59.07845,
+  41.64076
+ ],
+ "diagonal": 140.5714606235104,
+ "volume": 185522.25407811752,
+ "area": 22842.393891861255,
+ "step_bytes": 985961,
+ "tris": 13104
+}

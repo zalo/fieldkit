@@ -1,0 +1,28 @@
+{
+ "name": "mcu_pcb_assembly",
+ "category": "multiscale",
+ "notes": "31-solid board: 35 um copper, 0.15 mm gull-wing leads at 0.5 mm pitch, 0.1 mm stand-off gaps and 0.3 mm vias across 64 mm",
+ "solids": 31,
+ "faces": 1658,
+ "edges": 4361,
+ "surface_types": {
+  "PLANE": 1327,
+  "CYLINDER": 317,
+  "CONE": 5,
+  "TORUS": 6,
+  "SPHERE": 3
+ },
+ "bbox": [
+  -33.2,
+  -21.0,
+  -3.0,
+  32.0,
+  21.0,
+  8.0
+ ],
+ "diagonal": 78.33287943130905,
+ "volume": 5394.356813454533,
+ "area": 8099.681588729444,
+ "step_bytes": 5296510,
+ "tris": 46255
+}

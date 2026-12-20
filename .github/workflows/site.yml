@@ -1,0 +1,31 @@
+name: Site
+on:
+  push: { branches: [main], paths-ignore: ["research/**", "**.md"] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: false }
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60   # all samples took 4 minutes on 4 threads of a fast desktop, `optimised` alone 74 s; a runner is slower
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: pyproject.toml }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: pip install -e ".[cad,wasm]"
+      - uses: actions/cache@v6   # the samples take a while and rarely change
+        with: { path: web/public/designs, key: "designs-${{ hashFiles('python/**', 'native/**', 'examples/**') }}" }
+      - run: python tools/site.py
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.pages.outputs.page_url }}" }
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5

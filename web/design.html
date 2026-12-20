@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>fieldkit viewer</title>
+<style>
+:root{color-scheme:dark;--bg:#14171a;--panel:#1b1f23;--field:#262b30;--line:#30363c;--fg:#e4e7ea;--dim:#9aa4ad;--hot:#f2a33a}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;grid-template-columns:1fr 300px;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif;overflow:hidden}
+#view{position:relative;min-width:0;min-height:0;overflow:hidden}canvas{display:block;touch-action:none;position:absolute;inset:0}
+#side{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:14px 16px calc(16px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+h1{font-size:16px;margin:0 0 2px;font-weight:600;overflow-wrap:anywhere}h2{font-size:14px;margin:0;font-weight:600}p{margin:0;color:var(--dim)}
+section,details{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}summary{cursor:pointer;font-weight:600}
+button,select,input[type=number],.file{font:inherit;color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:4px;padding:7px 10px;min-height:34px}button,.file{cursor:pointer;text-align:center}button:hover,.file:hover{border-color:var(--dim)}button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{border-color:var(--hot);color:var(--hot)}.go{background:var(--hot);border-color:var(--hot);color:#201608;font-weight:600}
+:focus-visible,.file:focus-within{outline:2px solid var(--hot);outline-offset:2px}.file input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1;min-width:0}#sample{flex:1 1 0}.row>.file{flex:none}
+.param{display:grid;grid-template-columns:1fr 78px;gap:2px 10px;align-items:center;margin-top:12px}.param input[type=range]{grid-column:1/-1;width:100%;height:26px;margin:0;accent-color:var(--hot)}.param input[type=number]{width:100%;text-align:right;padding:4px 6px;min-height:30px;appearance:textfield}.param small{color:var(--dim);font-size:13px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:6px}td{padding:3px 0;vertical-align:top;overflow-wrap:anywhere}td:first-child{color:var(--dim);padding-right:10px}td:last-child{text-align:right}
+#note{margin-top:10px;color:var(--hot)}#note:empty{display:none}
+#state{position:absolute;left:12px;bottom:12px;font-size:13px;color:var(--dim);background:#14171acc;padding:3px 8px;border-radius:4px;pointer-events:none;font-variant-numeric:tabular-nums}
+#job{position:absolute;left:12px;bottom:44px;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:6px 6px 6px 12px;max-width:calc(100% - 24px);font-variant-numeric:tabular-nums}#job[hidden]{display:none}progress{accent-color:var(--hot);width:96px;height:8px}
+#loose{margin-top:8px;color:var(--hot)}#loose:empty{display:none}td button{padding:2px 10px;min-height:30px;margin-left:8px}
+#pick{position:absolute;left:12px;top:12px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px 10px;max-width:calc(100% - 24px);font-variant-numeric:tabular-nums}#pick:empty{display:none}
+#drop{position:absolute;inset:12px;border:2px dashed var(--hot);border-radius:6px;display:none;place-items:center;font-size:16px;background:#14171acc}body.drag #drop{display:grid}
+@media(max-width:760px){body{grid-template:minmax(0,1fr) minmax(0,46dvh)/1fr}#side{border-left:0;border-top:1px solid var(--line)}input[type=number],select{font-size:16px}}
+</style>
+<main id="view"><div id="pick" role="status"></div><div id="state" role="status">Loading the core</div><div id="job" hidden><span id="what" role="status"></span><progress id="bar" max="1" aria-label="Progress"></progress><button id="stop">Cancel</button></div><div id="drop">Drop a 3MF file</div></main>
+<aside id="side">
+<h1 id="title">fieldkit</h1><p id="sub"></p><div id="note" role="alert"></div>
+<div class="row"><select id="sample" aria-label="Sample design"><option value="">Samples</option><option value="head">Breathable head with a flexing jaw</option><option value="split">Head in two prints</option><option value="knee">Knee sleeve, auxetic front</option><option value="finger">Armoured glove finger</option><option value="optimised">Bracket shaped by its loads</option><option value="fibres">Curved fibres in a block</option><option value="bends">Lattice over five faces</option><option value="socket">Prosthetic socket</option><option value="cushion">Cushioned socket</option><option value="cover">Prosthetic cover</option><option value="struts">Cover, upright struts</option><option value="brace">Forearm brace</option><option value="armadillo">Stochastic lattice</option><option value="ball">Spherene-style ball</option><option value="arm">Spherene-style holder</option><option value="contour">Contour lattice</option><option value="mouse">Mouse, open top</option><option value="loaded">Bracket under load</option><option value="bracket">Lightweight bracket</option><option value="exchanger">Heat exchanger</option><option value="pad">Graded cushion</option><option value="foot">Machine foot, no supports</option><option value="foam">Voronoi ball</option><option value="duct">Conformal duct</option><option value="plate">Plate sized by stress</option></select><label class="file">Open 3MF<input id="open" type="file" accept=".3mf,model/3mf"></label></div>
+<section id="psec"><h2>Parameters</h2><div id="params"></div></section>
+<section><h2>Section</h2><div class="row"><select id="axis" aria-label="Section axis"><option value="-1">Off</option><option value="0">Across X</option><option value="1">Across Y</option><option value="2">Across Z</option></select><button id="flip" aria-pressed="false">Flip</button></div><div class="param"><small>Position</small><small id="cutv" style="text-align:right"></small><input id="cut" type="range" min="0" max="1" step="0.002" value="0.5" aria-label="Section position"></div></section>
+<section><h2>Measure</h2><div class="row"><select id="mat" aria-label="Material"><option value="1.24">PLA</option><option value="1.01">Nylon PA12</option><option value="1.22">TPU 95A</option><option value="2.68" selected>AlSi10Mg</option><option value="4.43">Ti-6Al-4V</option><option value="7.9">Steel 316L</option></select><button id="tape" aria-pressed="false">Pick points</button></div><table id="mass"></table><p id="loose" role="status"></p></section>
+<section><h2>Save</h2><div class="row"><button id="save" class="go">Save 3MF</button><button id="stl">STL</button></div><div class="row"><label style="display:contents"><small style="align-self:center;color:var(--dim)">Mesh detail</small><select id="cells"><option value="60">Coarse</option><option value="100" selected>Normal</option><option value="160">Fine</option><option value="250">Very fine</option></select></label><button id="mesh" aria-pressed="false" hidden>Show mesh</button></div></section>
+<details><summary>In this file</summary><table id="parts"></table></details>
+</aside>
+<script type="module" src="./src/design/main.js"></script>
+</html>

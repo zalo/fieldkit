@@ -1,0 +1,27 @@
+{
+ "name": "herringbone_gear",
+ "category": "periodic",
+ "notes": "double helicoidal involute flanks meeting in a sharp V at mid width: periodic but never axis aligned, crease follows the apex",
+ "solids": 1,
+ "faces": 372,
+ "edges": 942,
+ "surface_types": {
+  "BSPLINE": 320,
+  "PLANE": 7,
+  "CONE": 42,
+  "CYLINDER": 3
+ },
+ "bbox": [
+  -36.9771,
+  -36.9771,
+  -22.0,
+  36.9771,
+  36.9771,
+  22.0
+ ],
+ "diagonal": 113.46562635934485,
+ "volume": 107000.40247724486,
+ "area": 24407.671289927857,
+ "step_bytes": 3391841,
+ "tris": 114796
+}

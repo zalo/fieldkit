@@ -1,0 +1,26 @@
+{
+ "name": "turbine_blade_twisted",
+ "category": "freeform",
+ "notes": "Lofted B-spline airfoil with 40 deg twist and taper; trailing edge thins to 0.3 mm (0.2% of diagonal) so two opposing surfaces share voxels; concave root fillet and small-radius fir-tree root give mixed curvature scales.",
+ "solids": 1,
+ "faces": 60,
+ "edges": 165,
+ "surface_types": {
+  "PLANE": 30,
+  "BSPLINE": 6,
+  "CYLINDER": 24
+ },
+ "bbox": [
+  -25.0,
+  -15.0,
+  -27.5,
+  25.0,
+  15.0,
+  95.0
+ ],
+ "diagonal": 135.66963572037778,
+ "volume": 32221.39777395645,
+ "area": 13162.125292993884,
+ "step_bytes": 561923,
+ "tris": 22268
+}

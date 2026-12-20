@@ -1,0 +1,27 @@
+{
+ "name": "weld_neck_flange",
+ "category": "turned",
+ "notes": "Wide disc plus thin conical neck: large flat faces beside a 3.2 mm wall, 8-hole bolt circle straddling the axes, tori at the hub, and 0.8 mm concentric V-grooves that need fine near-surface resolution on an otherwise smooth face.",
+ "solids": 1,
+ "faces": 57,
+ "edges": 112,
+ "surface_types": {
+  "PLANE": 10,
+  "CYLINDER": 12,
+  "CONE": 32,
+  "TORUS": 3
+ },
+ "bbox": [
+  -100.0,
+  -100.0,
+  -0.0,
+  100.0,
+  100.0,
+  50.0
+ ],
+ "diagonal": 287.22813232690146,
+ "volume": 485433.16763667966,
+ "area": 87113.6462972612,
+ "step_bytes": 149159,
+ "tris": 13508
+}

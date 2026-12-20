@@ -1,0 +1,26 @@
+{
+ "name": "manifold_block",
+ "category": "prismatic",
+ "notes": "Internal negative space: intersecting cross-drillings give cylinder-cylinder saddle edges (centred, offset partial and oblique), 118-degree drill cones and stepped bores; most of the detail is hidden inside a plain grid-aligned box.",
+ "solids": 1,
+ "faces": 76,
+ "edges": 160,
+ "surface_types": {
+  "PLANE": 35,
+  "CYLINDER": 26,
+  "CONE": 15
+ },
+ "bbox": [
+  -60.0,
+  -40.0,
+  -0.0,
+  60.0,
+  40.0,
+  60.0
+ ],
+ "diagonal": 156.20499356934783,
+ "volume": 495299.07691326307,
+ "area": 64044.51949709722,
+ "step_bytes": 391944,
+ "tris": 8793
+}

@@ -1,0 +1,25 @@
+{
+ "name": "sheet_metal_bracket_bent",
+ "category": "thinwall",
+ "notes": "Constant 2 mm sheet (1.5% of diagonal) folded in three directions: parallel planar skins joined by concentric small-radius bends, 1.6 mm relief notches, slots and holes; field is a thin plateau along bent mid-surfaces in mostly empty space.",
+ "solids": 1,
+ "faces": 96,
+ "edges": 282,
+ "surface_types": {
+  "PLANE": 50,
+  "CYLINDER": 46
+ },
+ "bbox": [
+  -22.0,
+  -32.0,
+  0.0,
+  80.0,
+  32.0,
+  58.0
+ ],
+ "diagonal": 133.65627557282897,
+ "volume": 18587.337472109208,
+ "area": 20808.517926628047,
+ "step_bytes": 380106,
+ "tris": 6112
+}

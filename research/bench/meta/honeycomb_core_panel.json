@@ -1,0 +1,25 @@
+{
+ "name": "honeycomb_core_panel",
+ "category": "thinwall",
+ "notes": "197 hexagonal through cells with 1 mm webs (0.55% of diagonal): dense 2D-periodic lattice of straight walls with three-way 120 deg junctions, invariant along Z, broken by round inserts and clipped border cells.",
+ "solids": 1,
+ "faces": 1178,
+ "edges": 3516,
+ "surface_types": {
+  "PLANE": 1138,
+  "CYLINDER": 40
+ },
+ "bbox": [
+  -75.0,
+  -50.0,
+  0.0,
+  75.0,
+  50.0,
+  14.0
+ ],
+ "diagonal": 180.8203528367313,
+ "volume": 58221.14541413594,
+ "area": 93610.18320160628,
+ "step_bytes": 4555395,
+ "tris": 8544
+}

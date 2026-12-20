@@ -1,0 +1,27 @@
+{
+ "name": "domed_strainer_sieve",
+ "category": "thinwall",
+ "notes": "386 radial 4.6 mm holes through a 1.5 mm spherical shell (0.65% of diagonal): genus in the hundreds, ligaments of about 2.5 mm, and hole axes in every direction so nothing repeats along the grid.",
+ "solids": 1,
+ "faces": 400,
+ "edges": 1191,
+ "surface_types": {
+  "PLANE": 2,
+  "CYLINDER": 395,
+  "SPHERE": 2,
+  "TORUS": 1
+ },
+ "bbox": [
+  -80.0,
+  -80.0,
+  0.0,
+  80.0,
+  80.0,
+  59.9559
+ ],
+ "diagonal": 234.08269906167777,
+ "volume": 45066.2483084063,
+ "area": 57732.452502043765,
+ "step_bytes": 3726998,
+ "tris": 107826
+}

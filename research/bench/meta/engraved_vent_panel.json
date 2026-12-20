@@ -1,0 +1,27 @@
+{
+ "name": "engraved_vent_panel",
+ "category": "multiscale",
+ "notes": "0.15 mm engraved lines, 0.4 mm holes and 2 mm text on a 377 mm plate (diagonal/feature 2500): tiny detail on otherwise linear field",
+ "solids": 1,
+ "faces": 841,
+ "edges": 2211,
+ "surface_types": {
+  "PLANE": 560,
+  "CYLINDER": 223,
+  "CONE": 8,
+  "EXTRUSION": 50
+ },
+ "bbox": [
+  -160.0,
+  -100.0,
+  0.0,
+  160.0,
+  100.0,
+  5.0
+ ],
+ "diagonal": 377.3923687635986,
+ "volume": 274350.2800276574,
+ "area": 120541.97331016735,
+ "step_bytes": 4260120,
+ "tris": 72126
+}

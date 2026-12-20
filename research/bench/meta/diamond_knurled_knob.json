@@ -1,0 +1,29 @@
+{
+ "name": "diamond_knurled_knob",
+ "category": "periodic",
+ "notes": "two opposed families of 32 helical V grooves crossing into a doubly periodic field of sub-mm pyramids on a cylinder",
+ "solids": 1,
+ "faces": 945,
+ "edges": 2016,
+ "surface_types": {
+  "CYLINDER": 165,
+  "BSPLINE": 768,
+  "CONE": 3,
+  "PLANE": 7,
+  "TORUS": 1,
+  "SPHERE": 1
+ },
+ "bbox": [
+  -16.0,
+  -16.0,
+  0.0,
+  16.0,
+  16.0,
+  22.0
+ ],
+ "diagonal": 50.31898418143578,
+ "volume": 15010.029898635004,
+ "area": 4250.134732313609,
+ "step_bytes": 6105898,
+ "tris": 10203
+}

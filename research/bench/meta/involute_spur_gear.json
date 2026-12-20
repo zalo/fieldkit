@@ -1,0 +1,28 @@
+{
+ "name": "involute_spur_gear",
+ "category": "periodic",
+ "notes": "32-fold rotational repetition of true involute flanks and tight root fillets; medial axis fans out from every tooth and gap",
+ "solids": 1,
+ "faces": 284,
+ "edges": 828,
+ "surface_types": {
+  "CYLINDER": 139,
+  "EXTRUSION": 64,
+  "PLANE": 9,
+  "CONE": 68,
+  "TORUS": 4
+ },
+ "bbox": [
+  -42.5,
+  -42.5,
+  -15.0,
+  42.5,
+  42.5,
+  15.0
+ ],
+ "diagonal": 123.89511735850036,
+ "volume": 75674.56631747964,
+ "area": 27193.885555280278,
+ "step_bytes": 1836016,
+ "tris": 25560
+}

@@ -1,0 +1,27 @@
+{
+ "name": "stepped_shaft",
+ "category": "turned",
+ "notes": "Slender coaxial cylinders with tiny axisymmetric detail: 0.3 mm deep undercuts with 0.8 mm tori, 1.3-1.6 mm circlip grooves and chamfers against a 190 mm length, plus keyways that break the rotational symmetry; medial axis lies on the rotation axis.",
+ "solids": 1,
+ "faces": 63,
+ "edges": 124,
+ "surface_types": {
+  "PLANE": 18,
+  "CONE": 16,
+  "CYLINDER": 22,
+  "TORUS": 7
+ },
+ "bbox": [
+  -0.0,
+  -22.0,
+  -22.0,
+  190.0,
+  22.0,
+  22.0
+ ],
+ "diagonal": 199.9299877457107,
+ "volume": 128045.32420930464,
+ "area": 21785.724108737286,
+ "step_bytes": 251069,
+ "tris": 20625
+}

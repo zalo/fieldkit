@@ -1,0 +1,29 @@
+{
+ "name": "side_port_biopsy_needle",
+ "category": "multiscale",
+ "notes": "aspect ratio 44:1 thin tube (0.25 mm wall) with a three-facet lancet tip, 0.05 mm depth marks and 0.06 mm dimples: nearly all of the box is empty",
+ "solids": 1,
+ "faces": 111,
+ "edges": 208,
+ "surface_types": {
+  "PLANE": 29,
+  "TORUS": 1,
+  "CONE": 2,
+  "CYLINDER": 38,
+  "SPHERE": 40,
+  "BSPLINE": 1
+ },
+ "bbox": [
+  0.0,
+  -1.8,
+  -1.8,
+  160.0,
+  1.8,
+  1.8
+ ],
+ "diagonal": 160.08097966802106,
+ "volume": 309.46907320880234,
+ "area": 1925.3179091188597,
+ "step_bytes": 1099334,
+ "tris": 30058
+}

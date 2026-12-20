@@ -1,0 +1,12 @@
+name: Something is missing
+description: A function, a format, a kind of lattice, a study
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: What do you want to make or find out?
+      description: The part and its purpose say more than the name of a function.
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: How do you do it today, and how would you like to write it?

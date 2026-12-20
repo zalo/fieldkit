@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.step text eol=lf linguist-generated -diff
+*.obj -diff linguist-vendored
+*.webp binary
+*.png binary
+native/fk/libdeflate/** linguist-vendored
+js/library.js linguist-generated
+docs/api.md linguist-generated
+research/** linguist-documentation

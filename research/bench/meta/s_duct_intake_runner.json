@@ -1,0 +1,26 @@
+{
+ "name": "s_duct_intake_runner",
+ "category": "freeform",
+ "notes": "Section morphs from circle to rounded rectangle along a 3D S-spline: nested B-spline tubes with a 2.5 mm wall that follow no grid axis, a through passage (genus > 0), saddle-shaped inner bends and an oblique boss/bore intersection.",
+ "solids": 1,
+ "faces": 30,
+ "edges": 70,
+ "surface_types": {
+  "PLANE": 10,
+  "BSPLINE": 4,
+  "CYLINDER": 16
+ },
+ "bbox": [
+  -38.0,
+  -38.0,
+  -0.0,
+  113.0,
+  71.0,
+  170.14373
+ ],
+ "diagonal": 252.251638956309,
+ "volume": 115113.4564348378,
+ "area": 69179.62388695867,
+ "step_bytes": 935433,
+ "tris": 29008
+}

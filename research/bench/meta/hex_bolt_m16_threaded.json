@@ -1,0 +1,28 @@
+{
+ "name": "hex_bolt_m16_threaded",
+ "category": "periodic",
+ "notes": "single continuous ISO metric helicoid (P=2) wound 17 turns: screw symmetric field, sharp crest edges, rounded root",
+ "solids": 1,
+ "faces": 90,
+ "edges": 183,
+ "surface_types": {
+  "PLANE": 11,
+  "TORUS": 2,
+  "CYLINDER": 20,
+  "CONE": 3,
+  "BSPLINE": 54
+ },
+ "bbox": [
+  -13.85641,
+  -12.0,
+  -0.0,
+  13.85641,
+  12.0,
+  70.0
+ ],
+ "diagonal": 79.01898514913995,
+ "volume": 15628.8078772997,
+ "area": 5648.515661286992,
+ "step_bytes": 1542613,
+ "tris": 113390
+}

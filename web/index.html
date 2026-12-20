@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>fieldkit: implicit modelling on imported CAD</title>
+<meta name="description" content="Open source Python and JavaScript library for lattices, organic blends and simulation on CAD parts, stored in ordinary 3MF files.">
+<meta property="og:title" content="fieldkit"><meta property="og:description" content="Implicit modelling on imported CAD, in Python and JavaScript"><meta property="og:image" content="https://zalo.github.io/fieldkit/pictures/social.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14171a);--panel:light-dark(#f3f5f7,#1b1f23);--line:light-dark(#d5dade,#30363c);--fg:light-dark(#1d2226,#e4e7ea);--dim:light-dark(#57616a,#9aa4ad);--hot:light-dark(#a85a00,#f2a33a)}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1120px;padding:28px 20px 48px;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+h1{font-size:28px;margin:0}h2{font-size:20px;margin:40px 0 12px}p{max-width:68ch;margin:10px 0}a{color:var(--hot)}img{display:block;max-width:100%;height:auto}
+header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px;align-items:center}nav{display:flex;flex-wrap:wrap;gap:10px 20px;margin-top:18px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px 14px;overflow-x:auto;font:14px/1.5 ui-monospace,monospace;max-width:100%}
+.go{background:#f2a33a;color:#201608;text-decoration:none;font-weight:600;padding:9px 16px;border-radius:4px}nav a:not(.go){padding:9px 0}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px;max-width:860px}
+ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}li a{display:block;height:100%;color:inherit;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 12px 12px}li a:hover{border-color:var(--hot)}li span{display:block;color:var(--dim);font-size:14px;line-height:1.4}
+:focus-visible{outline:2px solid var(--hot);outline-offset:3px}footer{margin-top:44px;border-top:1px solid var(--line);padding-top:14px;color:var(--dim)}@media(max-width:760px){header{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.moving{display:none}}@media(prefers-reduced-motion:no-preference){.still{display:none}}
+</style>
+<header>
+<div><h1>fieldkit</h1><p>Lattices, organic blends and simulation on imported CAD parts, written as short Python or JavaScript programs. Parts are saved as ordinary 3MF files that keep their parameters.</p>
+<nav><a class="go" href="./design.html">Open the viewer</a><a href="https://github.com/zalo/fieldkit">Source and documentation</a></nav></div>
+<div><img class="moving" src="./pictures/turntable.webp" width="720" height="390" alt="A bent bracket covered by a lattice that follows its faces, turning once"><img class="still" src="./pictures/bends.webp" width="560" height="420" alt="A bent bracket covered by a lattice that follows its faces"></div>
+</header>
+<h2>Shaped by its loads</h2>
+<p>Given were a block, four screws, an eye and three loads. The solver kept the 12 % of the block that carries them best. <a href="./design.html?sample=optimised">Open it</a> and bring the block back with the slider.</p>
+<div class="pair"><a class="moving" href="./design.html?sample=optimised"><img src="./pictures/shaped.webp" width="560" height="420" loading="lazy" alt="A grey block is taken away from one side until only a bracket of three curved legs is left, and comes back"></a><a href="./design.html?sample=optimised"><img src="./pictures/optimised.webp" width="560" height="420" loading="lazy" alt="The finished bracket, coloured by stress, highest around the screws"></a></div>
+<h2>Install</h2>
+<pre>pip install "fieldkit[cad] @ git+https://github.com/zalo/fieldkit"</pre>
+<p>Needs Python 3.12 or newer. The core is compiled during the installation.</p>
+<h2>Samples</h2>
+<p>Each one opens in the viewer, where you can move its parameters, cut it, measure it and save it. The viewer runs in your browser and uploads nothing.</p>
+<ul>
+<li><a href="./design.html?sample=contour"><img src="./pictures/contour.webp" width="560" height="420" loading="lazy" alt="Two blocks with the same wavy top. On the left a straight blue grid is cut off by the surface, on the right orange rows follow it"><b>Contour lattice</b><span>The same lattice twice: a straight grid (blue), and rows that follow the CAD face (orange)</span></a></li>
+<li><a href="./design.html?sample=mouse"><img src="./pictures/mouse.webp" width="560" height="420" loading="lazy" alt="A computer mouse whose top is an orange lattice that follows its curved surface"><b>Mouse</b><span>The top face of a STEP part becomes an open lattice, two layers deep</span></a></li>
+<li><a href="./design.html?sample=bends"><img src="./pictures/bends.webp" width="560" height="420" loading="lazy" alt="A bent sheet metal bracket covered by an orange lattice"><b>Bent sheet metal</b><span>One lattice over five faces, both bends and around the openings</span></a></li>
+<li><a href="./design.html?sample=bracket"><img src="./pictures/bracket.webp" width="560" height="420" loading="lazy" alt="A bracket cut open: a wavy gyroid fills it"><b>Lightweight bracket</b><span>A STEP part with a skin and a gyroid core</span></a></li>
+<li><a href="./design.html?sample=exchanger"><img src="./pictures/exchanger.webp" width="560" height="420" loading="lazy" alt="A heat exchanger cut open"><b>Heat exchanger</b><span>Two channels divided by one wall</span></a></li>
+<li><a href="./design.html?sample=loaded"><img src="./pictures/loaded.webp" width="560" height="420" loading="lazy" alt="A bracket coloured by stress"><b>Bracket under load</b><span>Stress and deflection computed on the lattice</span></a></li>
+<li><a href="./design.html?sample=plate"><img src="./pictures/plate.webp" width="560" height="420" loading="lazy" alt="A plate with a hole. Its gyroid walls are thicker and coloured yellow beside the hole, where the stress is high"><b>Sized by stress</b><span>Walls follow the stress given at 6,000 points, as from another program</span></a></li>
+<li><a href="./design.html?sample=pad"><img src="./pictures/pad.webp" width="560" height="420" loading="lazy" alt="An oval pad of struts, thick and yellow in the middle, thin and dark at the edge"><b>Graded cushion</b><span>Struts follow a stiffness map, coloured by radius</span></a></li>
+<li><a href="./design.html?sample=duct"><img src="./pictures/duct.webp" width="560" height="420" loading="lazy" alt="A curved duct cut open. A wavy wall fills the space between inner and outer skin"><b>Conformal duct</b><span>The gyroid follows both walls, and its cells shrink where the duct narrows</span></a></li>
+<li><a href="./design.html?sample=arm"><img src="./pictures/arm.webp" width="560" height="420" loading="lazy" alt="A holder with a wall plate and an eye, filled with a smooth surface and coloured by stress"><b>Holder for 1,500 N</b><span>A smooth cellular filling with cells and walls set by the computed stress</span></a></li>
+<li><a href="./design.html?sample=ball"><img src="./pictures/ball.webp" width="560" height="420" loading="lazy" alt="A ball of one smooth surface, orange on one side and blue on the other"><b>Adaptive surface</b><span>It divides the ball into two spaces: cells of 6 mm outside, 15 mm in the middle</span></a></li>
+<li><a href="./design.html?sample=fibres"><img src="./pictures/fibres.webp" width="560" height="420" loading="lazy" alt="A block of thin orange walls that curve around a line in its top"><b>Curved fibres</b><span>Thin walls along free directions, stiff along the arcs and soft across</span></a></li>
+<li><a href="./design.html?sample=foam"><img src="./pictures/foam.webp" width="560" height="420" loading="lazy" alt="A ball of irregular struts on a round base"><b>Voronoi ball</b><span>Random foam, blended into a solid base</span></a></li>
+<li><a href="./design.html?sample=foot"><img src="./pictures/foot.webp" width="560" height="420" loading="lazy" alt="A round foot: between two dark plates, a foam of steep grey struts and a few level orange ones"><b>Machine foot</b><span>Steep struts (grey) and level bridges (orange): no supports by the geometry check, not printed yet</span></a></li>
+<li><a href="./design.html?sample=armadillo"><img src="./pictures/armadillo.webp" width="560" height="420" loading="lazy" alt="A standing armadillo figure made of thin struts"><b>Stochastic lattice</b><span>Struts and a surface net in a scanned figure</span></a></li>
+<li><a href="./design.html?sample=brace"><img src="./pictures/brace.webp" width="560" height="420" loading="lazy" alt="A tapering sleeve of diamond-shaped cells with a slit"><b>Forearm brace</b><span>A contour lattice around an arm, with a slit to put it on</span></a></li>
+<li><a href="./design.html?sample=socket"><img src="./pictures/socket.webp" width="560" height="420" loading="lazy" alt="A socket for a lower leg with round openings that shrink towards rim and base"><b>Prosthetic socket</b><span>Openings follow the surface and close where the load is</span></a></li>
+<li><a href="./design.html?sample=cushion"><img src="./pictures/cushion.webp" width="560" height="420" loading="lazy" alt="A socket cut open: an orange net lines the inside of the grey shell"><b>Cushioned socket</b><span>Upright struts between a fine net on the skin side and the shell</span></a></li>
+<li><a href="./design.html?sample=cover"><img src="./pictures/cover.webp" width="560" height="420" loading="lazy" alt="A calf-shaped cover of rounded, irregular cells"><b>Prosthetic cover</b><span>The whole wall is a smooth surface with open cells</span></a></li>
+<li><a href="./design.html?sample=struts"><img src="./pictures/struts.webp" width="560" height="420" loading="lazy" alt="A calf-shaped cover of thin struts, orange on the inside"><b>Cover, upright struts</b><span>The same shape as a stochastic lattice</span></a></li>
+<li><a href="./design.html?sample=knee"><img src="./pictures/knee.webp" width="560" height="420" loading="lazy" alt="A knee sleeve of triangular ribs with an orange spoked hinge at the side and a blue pattern in front"><b>Knee sleeve</b><span>Spoked hinges at the sides, auxetic sheet in front, triangular ribs elsewhere</span></a></li>
+<li><a href="./design.html?sample=finger"><img src="./pictures/finger.webp" width="560" height="420" loading="lazy" alt="A finger of three grey shells joined by orange spoked hinges and blue auxetic sheets"><b>Armoured finger</b><span>Plates and the hinges between them, designed as one piece</span></a></li>
+</ul>
+<footer>MIT licence. The prosthetic and orthotic samples are demonstrations, not medical devices. For JavaScript projects: <a href="./js/index.js">js/index.js</a>.</footer>
+</html>

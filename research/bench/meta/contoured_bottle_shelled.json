@@ -1,0 +1,29 @@
+{
+ "name": "contoured_bottle_shelled",
+ "category": "freeform",
+ "notes": "Double-curved B-spline body with its true offset surface 1.3 mm inside (0.6% of diagonal): two near-parallel freeform sheets with a constant gap, a deep open cavity, and a fine helical thread on an otherwise smooth low-frequency shape.",
+ "solids": 1,
+ "faces": 24,
+ "edges": 44,
+ "surface_types": {
+  "EXTRUSION": 4,
+  "BSPLINE": 7,
+  "PLANE": 7,
+  "CYLINDER": 1,
+  "OFFSET": 3,
+  "SPHERE": 2
+ },
+ "bbox": [
+  -37.6489,
+  -27.17811,
+  -0.0,
+  37.67218,
+  27.17811,
+  185.0
+ ],
+ "diagonal": 207.00933547468458,
+ "volume": 46078.72968508725,
+ "area": 71038.81518705559,
+ "step_bytes": 1519068,
+ "tris": 37388
+}

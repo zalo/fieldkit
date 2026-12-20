@@ -1,0 +1,25 @@
+{
+ "name": "compression_spring_ground",
+ "category": "periodic",
+ "notes": "canal surface on a variable pitch helix: 0.12 mm gaps between closed end coils vs 5.6 mm active gaps, feather edges at the ground ends",
+ "solids": 1,
+ "faces": 13,
+ "edges": 25,
+ "surface_types": {
+  "PLANE": 4,
+  "BSPLINE": 9
+ },
+ "bbox": [
+  -12.5,
+  -12.5,
+  -0.0,
+  12.5,
+  12.5,
+  58.0
+ ],
+ "diagonal": 67.92643022587107,
+ "volume": 4076.0658460972495,
+ "area": 5531.907050734594,
+ "step_bytes": 1644901,
+ "tris": 78238
+}

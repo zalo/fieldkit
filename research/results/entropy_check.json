@@ -1,0 +1,182 @@
+{
+ "contoured_bottle_shelled": {
+  "file": 865755,
+  "jxl": 844777,
+  "brotli": 836538,
+  "zstd": 894966
+ },
+ "ergonomic_mouse_body": {
+  "file": 501521,
+  "jxl": 481365,
+  "brotli": 588215,
+  "zstd": 636159
+ },
+ "marine_propeller_4blade": {
+  "file": 686376,
+  "jxl": 665268,
+  "brotli": 820971,
+  "zstd": 880831
+ },
+ "s_duct_intake_runner": {
+  "file": 977114,
+  "jxl": 943000,
+  "brotli": 1207415,
+  "zstd": 1289748
+ },
+ "turbine_blade_twisted": {
+  "file": 418690,
+  "jxl": 400170,
+  "brotli": 402968,
+  "zstd": 436657
+ },
+ "engraved_vent_panel": {
+  "file": 135789,
+  "jxl": 129799,
+  "brotli": 127991,
+  "zstd": 137509
+ },
+ "inline4_engine_block": {
+  "file": 2332337,
+  "jxl": 2186565,
+  "brotli": 1841630,
+  "zstd": 1983412
+ },
+ "mcu_pcb_assembly": {
+  "file": 814558,
+  "jxl": 786006,
+  "brotli": 779375,
+  "zstd": 844722
+ },
+ "planetary_gear_set": {
+  "file": 2988907,
+  "jxl": 2845730,
+  "brotli": 1693800,
+  "zstd": 1819592
+ },
+ "side_port_biopsy_needle": {
+  "file": 41496,
+  "jxl": 39536,
+  "brotli": 27060,
+  "zstd": 29636
+ },
+ "compression_spring_ground": {
+  "file": 1235431,
+  "jxl": 1216602,
+  "brotli": 1549493,
+  "zstd": 1683327
+ },
+ "diamond_knurled_knob": {
+  "file": 4097906,
+  "jxl": 3956628,
+  "brotli": 3627589,
+  "zstd": 3899357
+ },
+ "herringbone_gear": {
+  "file": 4005243,
+  "jxl": 3888866,
+  "brotli": 3190330,
+  "zstd": 3531297
+ },
+ "hex_bolt_m16_threaded": {
+  "file": 1047276,
+  "jxl": 1008147,
+  "brotli": 1308953,
+  "zstd": 1394560
+ },
+ "involute_spur_gear": {
+  "file": 1936088,
+  "jxl": 1843184,
+  "brotli": 990661,
+  "zstd": 1085307
+ },
+ "finned_heat_sink": {
+  "file": 2044552,
+  "jxl": 1932472,
+  "brotli": 1232438,
+  "zstd": 1334598
+ },
+ "machined_bracket": {
+  "file": 414623,
+  "jxl": 387745,
+  "brotli": 423100,
+  "zstd": 454254
+ },
+ "manifold_block": {
+  "file": 698570,
+  "jxl": 653092,
+  "brotli": 711039,
+  "zstd": 756451
+ },
+ "skew_dovetail_wedge": {
+  "file": 318339,
+  "jxl": 294623,
+  "brotli": 376364,
+  "zstd": 404011
+ },
+ "tslot_extrusion": {
+  "file": 468362,
+  "jxl": 440501,
+  "brotli": 207271,
+  "zstd": 224993
+ },
+ "domed_strainer_sieve": {
+  "file": 782689,
+  "jxl": 709821,
+  "brotli": 597443,
+  "zstd": 641810
+ },
+ "electronics_enclosure_vented": {
+  "file": 996138,
+  "jxl": 948422,
+  "brotli": 607230,
+  "zstd": 655882
+ },
+ "honeycomb_core_panel": {
+  "file": 1910363,
+  "jxl": 1846410,
+  "brotli": 895968,
+  "zstd": 985880
+ },
+ "sheet_metal_bracket_bent": {
+  "file": 280060,
+  "jxl": 264579,
+  "brotli": 196685,
+  "zstd": 213898
+ },
+ "strut_lattice_bcc_cubic": {
+  "file": 2556251,
+  "jxl": 2372305,
+  "brotli": 1408664,
+  "zstd": 1584527
+ },
+ "de_laval_nozzle": {
+  "file": 640211,
+  "jxl": 615804,
+  "brotli": 405013,
+  "zstd": 448157
+ },
+ "deep_groove_ball_bearing": {
+  "file": 1456284,
+  "jxl": 1354427,
+  "brotli": 1171280,
+  "zstd": 1306299
+ },
+ "stepped_shaft": {
+  "file": 543577,
+  "jxl": 522333,
+  "brotli": 325157,
+  "zstd": 369763
+ },
+ "vbelt_pulley_spoked": {
+  "file": 1483534,
+  "jxl": 1409706,
+  "brotli": 1038066,
+  "zstd": 1118944
+ },
+ "weld_neck_flange": {
+  "file": 848664,
+  "jxl": 815464,
+  "brotli": 636939,
+  "zstd": 682925
+ }
+}

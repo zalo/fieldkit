@@ -1,0 +1,2 @@
+Subset of libdeflate (MIT, https://github.com/ebiggers/libdeflate), commit 01c8a30f8263d01ba628f8a095a4e18b7895d5b9.
+Local change: libdeflate_set_partial(), marked 'fieldkit' in lib/deflate_compress.c, which lets separately compressed chunks be joined into one stream.

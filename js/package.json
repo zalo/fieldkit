@@ -1,0 +1,23 @@
+{
+  "name": "fieldkit",
+  "version": "0.1.0",
+  "description": "Read, edit, mesh and write parametric implicit designs in 3MF files",
+  "type": "module",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/zalo/fieldkit.git", "directory": "js" },
+  "exports": {
+    ".": "./index.js",
+    "./gpu.js": "./gpu.js",
+    "./fieldkit.wasm": "./fieldkit.wasm"
+  },
+  "files": [
+    "*.js",
+    "fieldkit.wasm"
+  ],
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "devDependencies": {
+    "webgpu": "^0.4.0"
+  }
+}

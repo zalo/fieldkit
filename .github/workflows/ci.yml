@@ -1,0 +1,76 @@
+name: Tests
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "tests-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  linux:   # everything, on the system fieldkit is developed on
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { python: ["3.12", "3.13"] } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "${{ matrix.python }}", cache: pip, cache-dependency-path: pyproject.toml }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e ".[dev]"
+      - run: python native/make.py wasm
+      - run: python -m pytest -q --durations=15
+      - run: node --test js/test/
+      - run: python tools/api_docs.py --check
+
+  systems:   # the core built from source, and everything that needs neither CAD nor a browser
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-24.04-arm]
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "${{ matrix.python }}" }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: pip install . pytest ziglang
+      - run: python native/make.py wasm
+      - name: Installed package, outside the checkout
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/try" && cp tests/smoke.py "$RUNNER_TEMP/try" && cd "$RUNNER_TEMP/try" && python smoke.py
+          fieldkit measure smoke.3mf wall=2
+      - run: python -m pytest -q tests/test_shapes.py tests/test_patterns.py tests/test_stochastic.py tests/test_joints.py tests/test_same.py tests/test_versions.py -k "not cad and not face and not build123d"
+        env: { FIELDKIT_TEST_INSTALLED: "1" }
+      - run: node --test js/test/fieldkit.test.js
+
+  no-compiler:   # the way through zig, and the source package
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: pip install build && python -m build --sdist
+      - name: Install the source package without a compiler
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"; mkdir "$RUNNER_TEMP/try"; cp tests/smoke.py "$RUNNER_TEMP/try"
+          FIELDKIT_ZIG=1 "$RUNNER_TEMP/clean/bin/pip" install dist/*.tar.gz
+          cd "$RUNNER_TEMP/try" && "$RUNNER_TEMP/clean/bin/python" smoke.py
+
+  cad:   # STEP files on the other systems
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest] } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: pip install ".[cad]" pytest
+      - run: python -m pytest -q tests/test_cad.py
+        env: { FIELDKIT_TEST_INSTALLED: "1" }

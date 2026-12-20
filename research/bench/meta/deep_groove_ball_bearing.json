@@ -1,0 +1,28 @@
+{
+ "name": "deep_groove_ball_bearing",
+ "category": "turned",
+ "notes": "Multi-solid assembly of tori, spheres and cylinders: 10 micron ball-to-race running clearance (52 % conformity, near-osculating surfaces) and 0.12 mm cage pockets are far below voxel size, so nearby surfaces merge; 9-fold symmetry, 12 disjoint solids.",
+ "solids": 12,
+ "faces": 95,
+ "edges": 226,
+ "surface_types": {
+  "CYLINDER": 9,
+  "TORUS": 6,
+  "PLANE": 22,
+  "CONE": 4,
+  "SPHERE": 54
+ },
+ "bbox": [
+  -26.0,
+  -26.0,
+  -7.5,
+  26.0,
+  26.0,
+  7.5
+ ],
+ "diagonal": 75.05331445312726,
+ "volume": 17468.74707840087,
+ "area": 13284.95444476786,
+ "step_bytes": 2195735,
+ "tris": 67434
+}

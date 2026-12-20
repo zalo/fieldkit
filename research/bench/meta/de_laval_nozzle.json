@@ -1,0 +1,28 @@
+{
+ "name": "de_laval_nozzle",
+ "category": "turned",
+ "notes": "Smooth doubly-curved surface of revolution from an exact C2 B-spline (no arcs, curvature changes sign either side of the throat); thin shell tapering 5 -> 1.8 mm gives two near-parallel curved sheets with a smoothly varying gap and strong focal curvature at the throat.",
+ "solids": 1,
+ "faces": 27,
+ "edges": 62,
+ "surface_types": {
+  "CYLINDER": 17,
+  "PLANE": 4,
+  "REVOLUTION": 2,
+  "CONE": 3,
+  "TORUS": 1
+ },
+ "bbox": [
+  -95.0,
+  -61.78248,
+  -61.78248,
+  130.0,
+  61.78248,
+  61.78248
+ ],
+ "diagonal": 284.88875253020564,
+ "volume": 243171.47755248536,
+ "area": 127337.92882826757,
+ "step_bytes": 89750,
+ "tris": 20366
+}

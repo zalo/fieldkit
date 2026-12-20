@@ -1,0 +1,572 @@
+[
+ {
+  "part": "contoured_bottle_shelled",
+  "step_deflate": 420725,
+  "mesh 5e-4": 522442,
+  "mesh+sets 5e-4": 609405,
+  "mesh+sets+step 5e-4": 1090277,
+  "roundtrip default": {
+   "sets": 24,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 24,
+   "step_same": true
+  },
+  "faces": 24,
+  "mesh 1e-4": 2776780,
+  "mesh+sets 1e-4": 3212615,
+  "mesh+sets+step 1e-4": 3693231
+ },
+ {
+  "part": "ergonomic_mouse_body",
+  "step_deflate": 282730,
+  "mesh 5e-4": 178252,
+  "mesh+sets 5e-4": 211885,
+  "mesh+sets+step 5e-4": 527358,
+  "roundtrip default": {
+   "sets": 48,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 48,
+   "step_same": true
+  },
+  "faces": 48,
+  "mesh 1e-4": 835662,
+  "mesh+sets 1e-4": 975882,
+  "mesh+sets+step 1e-4": 1291265
+ },
+ {
+  "part": "marine_propeller_4blade",
+  "step_deflate": 466846,
+  "mesh 5e-4": 868285,
+  "mesh+sets 5e-4": 1012842,
+  "mesh+sets+step 5e-4": 1542276,
+  "roundtrip default": {
+   "sets": 37,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 37,
+   "step_same": true
+  },
+  "faces": 37,
+  "mesh 1e-4": 5440023,
+  "mesh+sets 1e-4": 6330423,
+  "mesh+sets+step 1e-4": 6859798
+ },
+ {
+  "part": "s_duct_intake_runner",
+  "step_deflate": 265359,
+  "mesh 5e-4": 444619,
+  "mesh+sets 5e-4": 515923,
+  "mesh+sets+step 5e-4": 814622,
+  "roundtrip default": {
+   "sets": 30,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 30,
+   "step_same": true
+  },
+  "faces": 30,
+  "mesh 1e-4": 2077917,
+  "mesh+sets 1e-4": 2393729,
+  "mesh+sets+step 1e-4": 2693070
+ },
+ {
+  "part": "turbine_blade_twisted",
+  "step_deflate": 133959,
+  "mesh 5e-4": 241385,
+  "mesh+sets 5e-4": 284379,
+  "mesh+sets+step 5e-4": 442113,
+  "roundtrip default": {
+   "sets": 60,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 60,
+   "step_same": true
+  },
+  "faces": 60,
+  "mesh 1e-4": 1500726,
+  "mesh+sets 1e-4": 1748888,
+  "mesh+sets+step 1e-4": 1906594
+ },
+ {
+  "part": "engraved_vent_panel",
+  "step_deflate": 734568,
+  "mesh 5e-4": 733102,
+  "mesh+sets 5e-4": 906665,
+  "mesh+sets+step 5e-4": 1841206,
+  "roundtrip default": {
+   "sets": 841,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 841,
+   "step_same": true
+  },
+  "faces": 841,
+  "mesh 1e-4": 1536857,
+  "mesh+sets 1e-4": 1881592,
+  "mesh+sets+step 1e-4": 2816120
+ },
+ {
+  "part": "inline4_engine_block",
+  "step_deflate": 527707,
+  "mesh 5e-4": 547079,
+  "mesh+sets 5e-4": 671308,
+  "mesh+sets+step 5e-4": 1342183,
+  "roundtrip default": {
+   "sets": 534,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 534,
+   "step_same": true
+  },
+  "faces": 534,
+  "mesh 1e-4": 1370269,
+  "mesh+sets 1e-4": 1651994,
+  "mesh+sets+step 1e-4": 2322607
+ },
+ {
+  "part": "mcu_pcb_assembly",
+  "step_deflate": 776666,
+  "mesh 5e-4": 420157,
+  "mesh+sets 5e-4": 539727,
+  "mesh+sets+step 5e-4": 1601314,
+  "roundtrip default": {
+   "sets": 1658,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 1658,
+   "step_same": true
+  },
+  "faces": 1658,
+  "mesh 1e-4": 1028779,
+  "mesh+sets 1e-4": 1278793,
+  "mesh+sets+step 1e-4": 2340312
+ },
+ {
+  "part": "planetary_gear_set",
+  "step_deflate": 1120672,
+  "mesh 5e-4": 1603150,
+  "mesh+sets 5e-4": 1990893,
+  "mesh+sets+step 5e-4": 3459444,
+  "roundtrip default": {
+   "sets": 1214,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 1214,
+   "step_same": true
+  },
+  "faces": 1214,
+  "mesh 1e-4": 3452654,
+  "mesh+sets 1e-4": 4227135,
+  "mesh+sets+step 1e-4": 5695489
+ },
+ {
+  "part": "side_port_biopsy_needle",
+  "step_deflate": 263188,
+  "mesh 5e-4": 282591,
+  "mesh+sets 5e-4": 345409,
+  "mesh+sets+step 5e-4": 659419,
+  "roundtrip default": {
+   "sets": 111,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 111,
+   "step_same": true
+  },
+  "faces": 111,
+  "mesh 1e-4": 1011597,
+  "mesh+sets 1e-4": 1211645,
+  "mesh+sets+step 1e-4": 1525764
+ },
+ {
+  "part": "compression_spring_ground",
+  "step_deflate": 448234,
+  "mesh 5e-4": 1216102,
+  "mesh+sets 5e-4": 1408963,
+  "mesh+sets+step 5e-4": 1904991,
+  "roundtrip default": {
+   "sets": 13,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 13,
+   "step_same": true
+  },
+  "faces": 13,
+  "mesh 1e-4": 5279587,
+  "mesh+sets 1e-4": 6103164,
+  "mesh+sets+step 1e-4": 6599386
+ },
+ {
+  "part": "diamond_knurled_knob",
+  "step_deflate": 1091175,
+  "mesh 5e-4": 124407,
+  "mesh+sets 5e-4": 160970,
+  "mesh+sets+step 5e-4": 1592706,
+  "roundtrip default": {
+   "sets": 945,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 945,
+   "step_same": true
+  },
+  "faces": 945,
+  "mesh 1e-4": 487675,
+  "mesh+sets 1e-4": 593824,
+  "mesh+sets+step 1e-4": 2025556
+ },
+ {
+  "part": "herringbone_gear",
+  "step_deflate": 665878,
+  "mesh 5e-4": 1359476,
+  "mesh+sets 5e-4": 1605656,
+  "mesh+sets+step 5e-4": 2432916,
+  "roundtrip default": {
+   "sets": 372,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 372,
+   "step_same": true
+  },
+  "faces": 372,
+  "mesh 1e-4": 7113518,
+  "mesh+sets 1e-4": 8311248,
+  "mesh+sets+step 1e-4": 9138276
+ },
+ {
+  "part": "hex_bolt_m16_threaded",
+  "step_deflate": 389640,
+  "mesh 5e-4": 1311388,
+  "mesh+sets 5e-4": 1545225,
+  "mesh+sets+step 5e-4": 1997662,
+  "roundtrip default": {
+   "sets": 90,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 90,
+   "step_same": true
+  },
+  "faces": 90,
+  "mesh 1e-4": 5064336,
+  "mesh+sets 1e-4": 5964813,
+  "mesh+sets+step 1e-4": 6417274
+ },
+ {
+  "part": "involute_spur_gear",
+  "step_deflate": 298980,
+  "mesh 5e-4": 289826,
+  "mesh+sets 5e-4": 358060,
+  "mesh+sets+step 5e-4": 746554,
+  "roundtrip default": {
+   "sets": 284,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 284,
+   "step_same": true
+  },
+  "faces": 284,
+  "mesh 1e-4": 1182307,
+  "mesh+sets 1e-4": 1419914,
+  "mesh+sets+step 1e-4": 1808516
+ },
+ {
+  "part": "finned_heat_sink",
+  "step_deflate": 365341,
+  "mesh 5e-4": 162315,
+  "mesh+sets 5e-4": 204841,
+  "mesh+sets+step 5e-4": 679739,
+  "roundtrip default": {
+   "sets": 431,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 431,
+   "step_same": true
+  },
+  "faces": 431,
+  "mesh 1e-4": 327255,
+  "mesh+sets 1e-4": 405538,
+  "mesh+sets+step 1e-4": 880427
+ },
+ {
+  "part": "machined_bracket",
+  "step_deflate": 44481,
+  "mesh 5e-4": 74249,
+  "mesh+sets 5e-4": 92330,
+  "mesh+sets+step 5e-4": 151033,
+  "roundtrip default": {
+   "sets": 82,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 82,
+   "step_same": true
+  },
+  "faces": 82,
+  "mesh 1e-4": 226437,
+  "mesh+sets 1e-4": 272851,
+  "mesh+sets+step 1e-4": 331572
+ },
+ {
+  "part": "manifold_block",
+  "step_deflate": 93431,
+  "mesh 5e-4": 101043,
+  "mesh+sets 5e-4": 123092,
+  "mesh+sets+step 5e-4": 235432,
+  "roundtrip default": {
+   "sets": 76,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 76,
+   "step_same": true
+  },
+  "faces": 76,
+  "mesh 1e-4": 229790,
+  "mesh+sets 1e-4": 276729,
+  "mesh+sets+step 1e-4": 389048
+ },
+ {
+  "part": "skew_dovetail_wedge",
+  "step_deflate": 26280,
+  "mesh 5e-4": 11320,
+  "mesh+sets 5e-4": 13454,
+  "mesh+sets+step 5e-4": 45087,
+  "roundtrip default": {
+   "sets": 25,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 25,
+   "step_same": true
+  },
+  "faces": 25,
+  "mesh 1e-4": 20854,
+  "mesh+sets 1e-4": 24720,
+  "mesh+sets+step 1e-4": 56332
+ },
+ {
+  "part": "tslot_extrusion",
+  "step_deflate": 73814,
+  "mesh 5e-4": 38876,
+  "mesh+sets 5e-4": 50310,
+  "mesh+sets+step 5e-4": 149549,
+  "roundtrip default": {
+   "sets": 123,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 123,
+   "step_same": true
+  },
+  "faces": 123,
+  "mesh 1e-4": 74679,
+  "mesh+sets 1e-4": 95647,
+  "mesh+sets+step 1e-4": 194893
+ },
+ {
+  "part": "domed_strainer_sieve",
+  "step_deflate": 816963,
+  "mesh 5e-4": 1377151,
+  "mesh+sets 5e-4": 1622958,
+  "mesh+sets+step 5e-4": 2592129,
+  "roundtrip default": {
+   "sets": 400,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 400,
+   "step_same": true
+  },
+  "faces": 400,
+  "mesh 1e-4": 3037643,
+  "mesh+sets 1e-4": 3582612,
+  "mesh+sets+step 1e-4": 4551901
+ },
+ {
+  "part": "electronics_enclosure_vented",
+  "step_deflate": 253494,
+  "mesh 5e-4": 216563,
+  "mesh+sets 5e-4": 272634,
+  "mesh+sets+step 5e-4": 615322,
+  "roundtrip default": {
+   "sets": 427,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 427,
+   "step_same": true
+  },
+  "faces": 427,
+  "mesh 1e-4": 525761,
+  "mesh+sets 1e-4": 647954,
+  "mesh+sets+step 1e-4": 990562
+ },
+ {
+  "part": "honeycomb_core_panel",
+  "step_deflate": 687915,
+  "mesh 5e-4": 92670,
+  "mesh+sets 5e-4": 125901,
+  "mesh+sets+step 5e-4": 1041058,
+  "roundtrip default": {
+   "sets": 1178,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 1178,
+   "step_same": true
+  },
+  "faces": 1178,
+  "mesh 1e-4": 129711,
+  "mesh+sets 1e-4": 170967,
+  "mesh+sets+step 1e-4": 1086122
+ },
+ {
+  "part": "sheet_metal_bracket_bent",
+  "step_deflate": 62219,
+  "mesh 5e-4": 63104,
+  "mesh+sets 5e-4": 78930,
+  "mesh+sets+step 5e-4": 161557,
+  "roundtrip default": {
+   "sets": 96,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 96,
+   "step_same": true
+  },
+  "faces": 96,
+  "mesh 1e-4": 124977,
+  "mesh+sets 1e-4": 154766,
+  "mesh+sets+step 1e-4": 237415
+ },
+ {
+  "part": "strut_lattice_bcc_cubic",
+  "step_deflate": 1623881,
+  "mesh 5e-4": 2012139,
+  "mesh+sets 5e-4": 2413346,
+  "mesh+sets+step 5e-4": 4286354,
+  "roundtrip default": {
+   "sets": 451,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 451,
+   "step_same": true
+  },
+  "faces": 451,
+  "mesh 1e-4": 6800904,
+  "mesh+sets 1e-4": 8053193,
+  "mesh+sets+step 1e-4": 9926068
+ },
+ {
+  "part": "de_laval_nozzle",
+  "step_deflate": 16018,
+  "mesh 5e-4": 287676,
+  "mesh+sets 5e-4": 338550,
+  "mesh+sets+step 5e-4": 359249,
+  "roundtrip default": {
+   "sets": 27,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 27,
+   "step_same": true
+  },
+  "faces": 27,
+  "mesh 1e-4": 1065804,
+  "mesh+sets 1e-4": 1245426,
+  "mesh+sets+step 1e-4": 1266270
+ },
+ {
+  "part": "deep_groove_ball_bearing",
+  "step_deflate": 583794,
+  "mesh 5e-4": 694663,
+  "mesh+sets 5e-4": 832236,
+  "mesh+sets+step 5e-4": 1515739,
+  "roundtrip default": {
+   "sets": 95,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 95,
+   "step_same": true
+  },
+  "faces": 95,
+  "mesh 1e-4": 3112390,
+  "mesh+sets 1e-4": 3658902,
+  "mesh+sets+step 1e-4": 4342483
+ },
+ {
+  "part": "stepped_shaft",
+  "step_deflate": 53353,
+  "mesh 5e-4": 195256,
+  "mesh+sets 5e-4": 236921,
+  "mesh+sets+step 5e-4": 302402,
+  "roundtrip default": {
+   "sets": 63,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 63,
+   "step_same": true
+  },
+  "faces": 63,
+  "mesh 1e-4": 729147,
+  "mesh+sets 1e-4": 869073,
+  "mesh+sets+step 1e-4": 934527
+ },
+ {
+  "part": "vbelt_pulley_spoked",
+  "step_deflate": 242638,
+  "mesh 5e-4": 538442,
+  "mesh+sets 5e-4": 636586,
+  "mesh+sets+step 5e-4": 920381,
+  "roundtrip default": {
+   "sets": 51,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 51,
+   "step_same": true
+  },
+  "faces": 51,
+  "mesh 1e-4": 2425743,
+  "mesh+sets 1e-4": 2845779,
+  "mesh+sets+step 1e-4": 3129598
+ },
+ {
+  "part": "weld_neck_flange",
+  "step_deflate": 24975,
+  "mesh 5e-4": 161435,
+  "mesh+sets 5e-4": 196713,
+  "mesh+sets+step 5e-4": 230146,
+  "roundtrip default": {
+   "sets": 57,
+   "step_same": false
+  },
+  "roundtrip asked": {
+   "sets": 57,
+   "step_same": true
+  },
+  "faces": 57,
+  "mesh 1e-4": 559112,
+  "mesh+sets 1e-4": 672029,
+  "mesh+sets+step 1e-4": 705525
+ }
+]

@@ -1,0 +1,2 @@
+import { defineConfig } from 'vite'
+export default defineConfig({ base: './', resolve: { dedupe: ['three'] }, worker: { format: 'es' }, build: { target: 'esnext', rollupOptions: { input: { main: 'index.html', bench: 'bench.html' } } }, optimizeDeps: { include: ['three/webgpu', 'three/tsl', 'three/addons/controls/OrbitControls.js', 'three-mesh-bvh', 'three-mesh-bvh/webgpu'], exclude: ['jxl-oxide-wasm'] }, server: { host: '127.0.0.1' } })

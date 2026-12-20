@@ -1,0 +1,26 @@
+{
+ "name": "electronics_enclosure_vented",
+ "category": "thinwall",
+ "notes": "2 mm walls and 1.2 mm ribs (1.25% / 0.75% of diagonal) meeting in T-junctions, blind and through holes, rows of 2 mm vents: many parallel close walls, high genus and an open cavity whose field is dominated by medial-axis creases.",
+ "solids": 1,
+ "faces": 427,
+ "edges": 1214,
+ "surface_types": {
+  "PLANE": 277,
+  "CYLINDER": 142,
+  "TORUS": 8
+ },
+ "bbox": [
+  -65.0,
+  -43.0,
+  -0.0,
+  65.0,
+  43.0,
+  34.0
+ ],
+ "diagonal": 159.53682960369997,
+ "volume": 50277.06989881621,
+ "area": 55780.27342653069,
+ "step_bytes": 1700917,
+ "tris": 22348
+}

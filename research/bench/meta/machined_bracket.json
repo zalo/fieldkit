@@ -1,0 +1,28 @@
+{
+ "name": "machined_bracket",
+ "category": "prismatic",
+ "notes": "Baseline mixed part: grid-aligned planes with sharp convex edges next to small constant-radius concave blends (R2-R3) and vertex blend patches; interior medial axis branches at the ribs, pocket and counterbores.",
+ "solids": 1,
+ "faces": 82,
+ "edges": 193,
+ "surface_types": {
+  "PLANE": 32,
+  "CONE": 3,
+  "CYLINDER": 39,
+  "SPHERE": 4,
+  "TORUS": 4
+ },
+ "bbox": [
+  -46.0,
+  -0.0,
+  -0.0,
+  46.0,
+  66.0,
+  74.0
+ ],
+ "diagonal": 135.26270735128733,
+ "volume": 132250.00509451755,
+ "area": 33003.51264330414,
+ "step_bytes": 260981,
+ "tris": 7510
+}

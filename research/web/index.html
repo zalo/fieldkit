@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BRep SDF viewer</title>
+<style>
+:root{color-scheme:dark;--bg:#14171a;--panel:#1b1f23ee;--line:#30363c;--fg:#e4e7ea;--dim:#98a2ab;--hot:#f2a33a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 system-ui,sans-serif;overflow:hidden}canvas{display:block;touch-action:none}
+#ui{position:fixed;top:12px;left:12px;width:264px;max-height:calc(100dvh - 24px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px}
+h1{font-size:14px;margin:0 0 10px;font-weight:600}label{display:grid;grid-template-columns:78px 1fr 46px;gap:8px;align-items:center;margin:6px 0;color:var(--dim)}label output{color:var(--fg);text-align:right;font-variant-numeric:tabular-nums}
+label.w{grid-template-columns:78px 1fr}select,button{width:100%;background:#262b30;color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:5px 6px;font:inherit}select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--hot);outline-offset:1px}
+input[type=range]{width:100%;accent-color:var(--hot);margin:0}input[type=checkbox]{accent-color:var(--hot);justify-self:start}
+details{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}summary{cursor:pointer;font-weight:600}
+table{width:100%;border-collapse:collapse;margin-top:6px;font-variant-numeric:tabular-nums}td,th{padding:2px 0;text-align:right;font-weight:400}th{color:var(--dim)}td:first-child,th:first-child{text-align:left}tr.on td{color:var(--hot)}
+#msg{position:fixed;inset:auto 12px 12px auto;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:6px 10px;max-width:60vw}#msg:empty{display:none}
+@media(max-width:640px){#ui{width:auto;right:12px;max-height:44dvh}}
+</style>
+<div id="ui"><h1>BRep SDF viewer</h1>
+<label class="w">Part<select id="part"></select></label>
+<label class="w">Source<select id="src"><option value="128">Bricks, N=128</option><option value="256" selected>Bricks, N=256</option><option value="512">Bricks, N=512</option><option value="built">Bricks built here from mesh</option><option value="nvdb">NanoVDB Fp8, N=256</option><option value="mesh">Triangle mesh</option></select></label>
+<label class="w">Colour<select id="mode"><option value="0">Shaded</option><option value="1">Normals</option><option value="2">Brick size</option><option value="3">Step count</option></select></label>
+<details open><summary>Field operations</summary>
+<label>Offset<input id="offset" type="range" min="-2.5" max="2.5" step="0.05" value="0"><output></output></label>
+<label>Shell<input id="shell" type="range" min="0" max="3" step="0.05" value="0"><output></output></label>
+<label>Gyroid<input id="infill" type="range" min="0" max="1" step="0.02" value="0"><output></output></label>
+<label>Section<input id="cut" type="range" min="0" max="1" step="0.005" value="1"><output></output></label>
+<label class="w">Cut axis<select id="axis"><option value="0">X</option><option value="1" selected>Y</option><option value="2">Z</option></select></label>
+</details>
+<details open><summary>This file</summary><table id="info"></table></details>
+<details><summary>Encodings of this part</summary><table id="cmp"></table></details>
+</div><div id="msg" role="status">Loading</div>
+<script type="module" src="./src/main.js"></script>
+</html>

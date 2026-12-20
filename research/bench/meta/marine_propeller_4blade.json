@@ -1,0 +1,28 @@
+{
+ "name": "marine_propeller_4blade",
+ "category": "freeform",
+ "notes": "Skewed variable-pitch B-spline blades whose tips and edges thin to 0.4-0.65 mm on a 180 mm wheel; thin sheets at steep, changing angles to the grid, a strong medial axis inside each blade and large empty space between them.",
+ "solids": 1,
+ "faces": 37,
+ "edges": 79,
+ "surface_types": {
+  "CONE": 1,
+  "TORUS": 2,
+  "BSPLINE": 24,
+  "PLANE": 9,
+  "CYLINDER": 1
+ },
+ "bbox": [
+  -90.0,
+  -90.0,
+  -22.0,
+  90.0,
+  90.0,
+  22.0
+ ],
+ "diagonal": 258.3331185581903,
+ "volume": 74125.17462229481,
+ "area": 36449.127740135285,
+ "step_bytes": 1695412,
+ "tris": 85728
+}

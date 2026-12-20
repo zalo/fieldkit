@@ -1,0 +1,25 @@
+{
+ "name": "finned_heat_sink",
+ "category": "prismatic",
+ "notes": "Periodic thin walls: 19 fins tapering 1.5 -> 0.9 mm at 5 mm pitch, so the SDF is a dense comb of medial-axis creases in both solid and air, with 0.3-0.6 mm die radii far below the voxel size of a coarse grid.",
+ "solids": 1,
+ "faces": 431,
+ "edges": 1244,
+ "surface_types": {
+  "PLANE": 203,
+  "CYLINDER": 228
+ },
+ "bbox": [
+  -49.0,
+  -45.0,
+  -1.5,
+  49.0,
+  45.0,
+  37.0
+ ],
+ "diagonal": 138.51443983823492,
+ "volume": 112392.71540130756,
+ "area": 104055.28701013638,
+ "step_bytes": 2140909,
+ "tris": 15748
+}

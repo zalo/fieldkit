@@ -1,0 +1,27 @@
+{
+ "name": "inline4_engine_block",
+ "category": "multiscale",
+ "notes": "420 mm casting with 84 mm bores, enclosed water jacket, oil gallery, 60+ bolt holes and 1.5 mm oil drillings: internal cavities at every scale",
+ "solids": 1,
+ "faces": 534,
+ "edges": 1402,
+ "surface_types": {
+  "PLANE": 217,
+  "CONE": 14,
+  "CYLINDER": 271,
+  "TORUS": 32
+ },
+ "bbox": [
+  -210.0,
+  -128.0,
+  -56.0,
+  210.0,
+  128.0,
+  215.0
+ ],
+ "diagonal": 561.5843661253401,
+ "volume": 8438967.182203757,
+ "area": 1180920.9553886575,
+ "step_bytes": 2871743,
+ "tris": 54172
+}

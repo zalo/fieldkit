@@ -1,0 +1,30 @@
+ergonomic_mouse_body             2.0Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 8.6e-15  sign wrong exact 0 mesh 2 
+turbine_blade_twisted            1.6Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 5.9e-17  sign wrong exact 0 mesh 0 
+marine_propeller_4blade          0.6Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 1.3e-06  sign wrong exact 1 mesh 1 (array([ 60.01643261,  83.89233503, -21.13730745]), np.float64(40.06619025401441), np.float64(40.06737108271376), 40.065842076968345, False)
+s_duct_intake_runner             1.1Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 4.7e-16  sign wrong exact 0 mesh 2 
+inline4_engine_block             5.7Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 3.2e-17  sign wrong exact 0 mesh 1 
+engraved_vent_panel              7.9Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 3.5e-17  sign wrong exact 0 mesh 0 
+side_port_biopsy_needle          4.3Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 1.8e-06  sign wrong exact 0 mesh 2 (array([ 4.09422029e+01,  1.57303455e+00, -2.11360969e-02]), np.float64(0.5234614391380725), np.float64(0.5234614391380725), 0.5231765443350194, False)
+mcu_pcb_assembly                 6.7Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 5.7e-17  sign wrong exact 0 mesh 0 
+contoured_bottle_shelled         0.8Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 2.3e-08  sign wrong exact 0 mesh 2 
+planetary_gear_set               0.9Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 1.0e-15  sign wrong exact 0 mesh 5 
+compression_spring_ground        0.8Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 8.9e-16  sign wrong exact 0 mesh 1 
+diamond_knurled_knob             1.9Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 2.4e-10  sign wrong exact 0 mesh 1 
+herringbone_gear                 1.5Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 1.7e-14  sign wrong exact 0 mesh 0 
+finned_heat_sink                13.3Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 5.5e-17  sign wrong exact 0 mesh 1 
+involute_spur_gear               2.9Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 6.6e-17  sign wrong exact 0 mesh 0 
+machined_bracket                10.2Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 5.3e-17  sign wrong exact 0 mesh 0 
+skew_dovetail_wedge             10.4Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 1.8e-16  sign wrong exact 0 mesh 0 
+manifold_block                   3.7Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 4.0e-17  sign wrong exact 0 mesh 0 
+tslot_extrusion                 19.9Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 1.0e-17  sign wrong exact 0 mesh 0 
+electronics_enclosure_vented     9.0Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 4.5e-17  sign wrong exact 0 mesh 2 
+sheet_metal_bracket_bent         9.1Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 6.6e-17  sign wrong exact 0 mesh 1 
+honeycomb_core_panel            13.2Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 2.6e-17  sign wrong exact 0 mesh 1 
+hex_bolt_m16_threaded            1.9Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 1.2e-16  sign wrong exact 0 mesh 2 
+de_laval_nozzle                  2.2Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 5.9e-17  sign wrong exact 0 mesh 1 
+stepped_shaft                    4.5Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 2.3e-17  sign wrong exact 0 mesh 0 
+strut_lattice_bcc_cubic          1.5Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 8.7e-17  sign wrong exact 0 mesh 0 
+weld_neck_flange                 5.5Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 6.8e-17  sign wrong exact 0 mesh 1 
+domed_strainer_sieve             0.3Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 5.1e-17  sign wrong exact 0 mesh 2 
+deep_groove_ball_bearing         2.6Mq/s  exact-mesh>3delta:   587  120 pts vs OCC: dist err 8.0e-17  sign wrong exact 0 mesh 60 
+vbelt_pulley_spoked              2.3Mq/s  exact-mesh>3delta:     0  120 pts vs OCC: dist err 3.0e-07  sign wrong exact 0 mesh 0 

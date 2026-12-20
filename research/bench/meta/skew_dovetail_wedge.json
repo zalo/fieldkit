@@ -1,0 +1,25 @@
+{
+ "name": "skew_dovetail_wedge",
+ "category": "prismatic",
+ "notes": "Worst case for axis-aligned prediction: every plane normal, straight edge and hole axis is at least 13.1 deg off every grid axis; acute 55/60-degree dovetail edges, compound drafts and a skewed undercut slot give oblique creases at unrelated angles.",
+ "solids": 1,
+ "faces": 25,
+ "edges": 69,
+ "surface_types": {
+  "PLANE": 23,
+  "CYLINDER": 2
+ },
+ "bbox": [
+  -57.02821,
+  -56.24707,
+  -32.95522,
+  49.12579,
+  47.2265,
+  44.04593
+ ],
+ "diagonal": 167.04678661885353,
+ "volume": 177670.95942260814,
+ "area": 26352.54099607407,
+ "step_bytes": 110172,
+ "tris": 704
+}

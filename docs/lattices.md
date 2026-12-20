@@ -1,0 +1,150 @@
+# Lattices
+
+[Documentation](README.md)
+
+![A straight lattice cut off by a curved face, and one whose rows follow it](images/contour.webp)
+
+## Lattices that follow CAD faces
+
+A cell map counts lattice cells along a face and away from it. Pass it wherever a lattice takes a cell size.
+
+```python
+import build123d as bd
+import fieldkit as fk
+
+ring = lambda r, z, x=0: bd.Wire.make_circle(r, bd.Plane((x, 0, z)))
+outer = bd.Solid.loft([ring(20, 0), ring(14, 30, 6), ring(17, 60)])
+inner = bd.Solid.loft([ring(14, 0), ring(8, 30, 6), ring(11, 60)])
+side = lambda solid: max(solid.faces(), key=lambda f: f.area)
+
+part = fk.cad(outer - inner, name="duct")
+cells = fk.cells_between(side(inner), side(outer), cell=6, layers=1)
+light = (part.shell(.8) | fk.gyroid(cells, fk.param("wall", .7, min=.3, max=1.5))) & part
+print(light.thickness()["median"])
+
+grip = fk.cells_on(side(outer), cell=(5, 5, 2), side="out")        # one layer, 2 high, on top of the face
+rods = part | fk.strut_lattice("bcc", grip, .4)                    # beams between points on the true surface
+dense_at_skin = fk.gyroid(grip, fk.ramp(grip.depth, 0, 2, 1., .4))
+```
+
+* To see it, open the viewer with `design.html?sample=contour` (a straight grid next to a lattice that follows the face) or `?sample=mouse` (an imported STEP part with an open top). Both are in `examples/web_samples.py`.
+* `cells_on(face, cell, layers, depth=, side="in"/"out", count=(u, v))` grows cells from one face. `cells_between(first, second, cell, layers)` fills the space between two faces and turns, flips or shifts the second one so that opposite points match.
+* A face is a build123d face, or `(part, number)` for a face of an imported part.
+* The number of cells is whole, so a pattern closes around a cylinder or a duct without a seam. Cells keep an even length along the face even where the CAD surface is parametrised unevenly.
+* The result is cut to the cells. When the lattice is intersected with the part anyway, `cells.unclipped()` saves that step.
+* `cells.u`, `cells.v`, `cells.w` and `cells.depth` are fields for grading. `fk.CellMap(uvw, size)` takes coordinates of your own.
+* On planes, cylinders, cones, spheres and tori the map is a formula. On other faces it is sampled to 1/100 of a cell (`tol=`) and stored as a 16-bit image stack, 0.1 to 2.5 MB. Wall thickness and grading stay adjustable; the number of cells is fixed when the map is made.
+* Cells cannot be deeper than the smallest radius of curvature on their side. You get an error with the depth that fits. For blades and other thin parts use `cells_between` with the faces on both sides.
+* Several faces that touch can share one map, so rows of cells run on from face to face:
+
+```python
+import fieldkit as fk
+
+part = fk.step("examples/step/sheet_metal_bracket_bent.step")
+cells = fk.cells_on((part, [47, 65, 64, 63, 62]), (6, 6, 2.4), side="out")      # five faces, over two bends
+print(cells.stretch)                                                             # how unevenly the cells had to be stretched, 1 is best
+grid = part | fk.strut_lattice("cubic", cells.unclipped(), fk.param("strut", .6, min=.3, max=1.2))
+```
+
+* The faces are rolled out flat with as little stretch as possible. Straight borders and sharp edges move onto the nearest row of cells, and a closed ring gets a whole number of cells. `along=(x, y, z)` sets the direction of the rows. Bent sheet and pipes with fillets stay below a stretch of about 1.5; five faces of a cube reach 1.9, and you are told.
+
+## Surfaces and patterns without a repeating cell
+
+```python
+import fieldkit as fk
+
+ball = fk.sphere(20)
+s = fk.adaptive_surface(ball, cell=fk.ramp(fk.norm(fk.pos), 5, 20, 12, 6))      # large cells in the middle, small ones outside
+light = s.wall(fk.param("wall", .8))                                            # a wall along the surface; or density=.3
+one, other = s.side(0, gap=.4), s.side(1, gap=.4)                               # the two spaces on its sides
+print(s, s.check())
+
+holes = fk.openings(ball, cell=8, bar=fk.ramp(fk.z, -15, 5, 10, 2), depth=5)    # bars as wide as the cell close the openings
+cup = (ball.shell(2) - holes).connected()                                       # drops scraps that touch the part nowhere
+plate = fk.box(60, 40, 3)
+stiff = plate | fk.ribs(plate, cell=14, width=1.2, height=5, within="+z")
+```
+
+* `adaptive_surface(within, cell, seed=, quality=, seeds=)` makes an irregular minimal surface with cells as small or large as a field says. It is equally stiff in all directions to within about 3 % (a gyroid of the same weight varies by 17 %) and separates two spaces that are each connected. `check()` reports how close the mean curvature is to zero. In a wall that is thinner than the cells it shows only slices of itself, with gaps of all sizes. There, pack the cells on the middle of the wall: `seeds=part.offset(-wall / 2)`, with cells 1.5 to 2 times as wide as the wall is thick. Then every cell opens to both sides; narrower cells close, wider ones leave larger gaps (8 mm wall: 9 % open at 9 to 13 mm, 32 % at 11 to 15 mm, 52 % at 13 to 17 mm).
+* This kind of structure is sold as *spherene* by Spherene AG, who hold the trademark and patents, among them US 12427722 on a construction from the edges of Voronoi cells. fieldkit packs soft balls and relaxes the surface around them instead. Whether a product touches those patents is a question for a patent attorney.
+* `openings(on, cell, bar, round=, depth=, within=, least=)` are rounded holes spread evenly over the surface of a body, `ribs(on, cell, width, height, side=, within=)` stand on the lines between such cells. `within` is a body or a side such as `"+z"`.
+* `connected()` finds loose pieces for the present values of the parameters.
+
+Random lattices of straight struts come from Voronoi cells:
+
+```python
+import fieldkit as fk
+
+shell = fk.sphere(24).shell(8)
+foam = fk.voronoi(shell, cell=8, radius=.5, clip="conforming")                              # a net of struts closes the surface
+upright = fk.voronoi(shell, cell=8, radius=.5, clip="conforming", seeds=fk.sphere(20))      # cells on the middle of the wall
+```
+
+* With `seeds="surface"`, or a body in the middle of a wall, the struts stand upright on the surface. In a pad of the same weight this was 3.6 times as stiff under pressure and 2.8 times as soft sideways as the random arrangement. That is a linear result; it says nothing about when the struts buckle.
+* `cell` and `radius` can be fields. `clip` also takes `"cut"`, `"trimmed"`, `"surface"` and `"unconstrained"`. STL and OBJ files can be filled as well: `fk.voronoi(fk.mesh("scan.obj"), ...)`.
+
+## Soft, directed and folding structures
+
+```python
+import math
+import fieldkit as fk
+
+block = fk.box(40, 40, 20)
+round_ = fk.vector(-fk.y, fk.x, 0.)                                        # directions that run round the z axis
+rings = fk.fibres(block, along=round_, cell=6, wall=.8)                    # stiff along those directions, soft across
+cells = fk.oriented_cells(block, along=round_, cell=8, waves=3)            # the same for other lattices
+turned = fk.gyroid(cells, .8) & block
+
+sheet = fk.auxetic(cell=12, wall=1.) & fk.box(120, 124.7, 6)               # grows in both directions when it is pulled in one
+hinge = fk.pivot(radius=20, leaf=1.2, count=14, axis="z", height=10)       # turns about z, and hardly moves otherwise
+halves = hinge - (fk.slab("y", -1, 1) - hinge.disc)                        # cut the rim: one half for each part
+print(fk.effective(fk.auxetic(10, .8), (10, 10 * fk.auxetic_ratio(), 10), "TPU 95A"))
+```
+
+**Fibres.** `fibres` follows [Tricard et al. 2020](https://doi.org/10.1145/3414685.3417790): two waves of phasor noise make diamond-shaped tubes along any field of directions, for example `result.principal` of a stress study.
+
+* Diamonds print without supports in every direction. They are also uneven across the fibres, by up to 39 to 1 at 19 % fill. `profile="hexagon"` is equally soft all round, still 13 times softer than along the fibres, but has level walls.
+* `spread` lets the directions wander by an angle, which evens the stiffness out. Computed values follow the measurements of the paper: closely with `spread=0`, and within a factor of about two elsewhere.
+* Where directions fan out, tubes have to fork. `cells.forks` is the length of those lines in mm.
+
+**Auxetic sheets.** The Poisson's ratio of the sheet above is about -0.9 and -0.8 in its two directions. Such a sheet curves into a dome. In a test with equal moments on all edges it bent into one 5 to 6 times as easily as a honeycomb, at a similar stiffness for bending one way. Use it over knees, elbows and knuckles. `space=` or a cell map wraps it around a part. Let borders run through the middle of the uprights, at whole or half cells of the height, or loose ends remain.
+
+**Hinges.** `pivot` is a spoked wheel. Its leaves point at the axis, so turning only bends them, while every shift pulls on them. Compared with other fillings of the same weight in the same ring (TPU, 48 mm wide, 10 mm thick):
+
+| Filling | Turning, N mm per degree | Pulling apart, N/mm | Pulling stiffness x radius² / turning stiffness |
+|---|---:|---:|---:|
+| `pivot`, 14 leaves | 0.9 | 26 | 288 |
+| leaves from `oriented_cells`, which fork outwards | 0.3 | 14 | 471 |
+| honeycomb | 0.9 | 3.2 | 38 |
+| gyroid | 2.7 | 8.2 | 30 |
+| auxetic | 0.2 | 0.7 | 47 |
+
+The stiffness grows with the third power of `leaf`.
+
+A hinge needs room to turn. One of its two cuts opens, but the other one closes, so a plain slit there jams after a few degrees. Give `pivot` the cuts as `gaps`, each with a direction and a swing, and subtract `.gap` from the part:
+
+```python
+import fieldkit as fk
+
+swing = fk.pivot(radius=20, leaf=1.2, count=14, axis="z", height=6, turn=90, gaps=[(90, 0), (240, 60)])      # may turn by 60 degrees
+plate = ((fk.box(90, 120, 6) - swing.solid) | swing) - swing.gap                                             # one print, two parts
+left, right = plate & fk.plane("x", 0), plate - fk.plane("x", 0)
+print(fk.swing(left - swing.solid, right - swing.solid, "z", angles=range(0, 61, 20)))                       # the room that is left at every angle
+swing.turned(plate, 40).preview("turned.png", views=("top",))                                                # what it looks like, leaves bent
+```
+
+* The wedge runs from its direction by the swing in the positive sense. The part in front of it is the one that turns. Leaves that would end in a gap are left out.
+* `fk.swing(moving, fixed, axis, at, angles)` turns one body and gives the smallest gap at each angle and where it is, negative if the two collide. It works for any two bodies, not only for hinges. Leave the leaves out, since they bend.
+* `hinge.turned(part, angle)` takes a number or a parameter, so a slider can show the movement. The shape to print is the one at 0.
+* Leaves cannot get shorter, so turning also stretches them: by about 2 % at 25 degrees and 11 % at 60 degrees in the samples below. `fk.study` does not see that, since it computes small movements. Expect a hinge to stiffen towards the end of its range.
+* Compute hinges with at least three cells across every gap, between leaves and in the slits: a narrower gap counts as partly joined. With cells of 1 mm, a slit of 3 mm made a jaw 40 times too stiff.
+
+`examples/web_samples.py` uses all three. Free movement was checked with `fk.swing`, stiffness computed in TPU 95A:
+
+| Sample | Range, degrees | Smallest gap, mm | Turning, N mm per degree | Sideways | Highest stress, MPa per degree |
+|---|---:|---:|---:|---:|---:|
+| `head`, jaw on two hinges | 25 | 2.9 | 6.3 | 1.4 mm per N at the chin | 0.14 |
+| `knee`, two hinges and the front | 60 | 2.9 | 69 | 486 (7 times as stiff) | 0.15 |
+| `finger`, one joint | 58 | 1.2 | 0.72 | 32 (45 times as stiff) | 0.18 |
+
+The jaw weighs 51 g and hangs open by about 4 degrees. It opens to 15 degrees with 0.9 N at the chin, and at 25 degrees the highest stress is about 3.4 MPa, where TPU 95A is listed with 8.6. At the end of their range the knee and the finger reach about 9 and 10 MPa at their worst points, so use a softer filament (TPU 85A) or thinner leaves if they have to bend that far often. A finger joint twists almost as easily as it bends (1.5 N mm per degree).

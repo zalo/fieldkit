@@ -1,0 +1,28 @@
+{
+ "name": "vbelt_pulley_spoked",
+ "category": "turned",
+ "notes": "Axisymmetric rim and hub joined by five free-form tapered elliptical arms with R4 variable-curvature blends; 5-fold symmetry never matches the grid, large through-windows make wide exterior medial sheets, sharp 38-degree V-grooves around the rim.",
+ "solids": 1,
+ "faces": 51,
+ "edges": 109,
+ "surface_types": {
+  "PLANE": 7,
+  "CONE": 12,
+  "CYLINDER": 9,
+  "BSPLINE": 15,
+  "TORUS": 8
+ },
+ "bbox": [
+  -92.75,
+  -92.75,
+  -22.0,
+  92.75,
+  92.75,
+  22.0
+ ],
+ "diagonal": 266.0009399874369,
+ "volume": 373269.64865658915,
+ "area": 98551.78348322446,
+ "step_bytes": 873129,
+ "tris": 43586
+}
