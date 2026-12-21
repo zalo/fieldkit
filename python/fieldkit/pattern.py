@@ -67,7 +67,10 @@ def _edges(on, cell, seed, depth, soft, step, within, closed=None, kind="cells",
     if keep is not seat: x[:, seat.flat[0]] = seat.flat[1]; n_ = np.zeros_like(x); n_[:, seat.flat[0]] = np.sign(seat.flat[1] - (e[0] + e[1])[seat.flat[0]] / 2)   # under a flat side, straight below it
     else:
       for i in range(2): q, n_ = _steps(b, x, .02 * small); x = x - n_ * q[:, None]   # the pattern runs straight into the surface: each sample counts as its nearest point there
-    t = cKDTree(p); k = min(12, len(p)); D, I = t.query(x, k, workers=-1); a = p[I[:, 0]]; r = np.full(len(x), np.inf); acc = np.zeros(len(x)); w = np.maximum(s[I[:, 0]] * .1 * soft, 1e-6); E = np.empty((k - 1, len(x) if kind == "cells" else 0))
+    t = cKDTree(p); k = min(12, len(p)); D, I = t.query(x, k, workers=-1)
+    if len(p) > k and len(x) and (np.einsum("ij,ikj->ik", n_, N[I]) < .1).mean() > .2:   # a thin part: many of the nearest centres sit on its other side. Take the nearest ones on the side of each sample
+        D, I = t.query(x, min(3 * k, len(p)), workers=-1); D[np.einsum("ij,ikj->ik", n_, N[I]) < .1] += 1e3 * big; o = np.argsort(D, axis=1, kind="stable")[:, :k]; D, I = np.take_along_axis(D, o, 1), np.take_along_axis(I, o, 1)
+    a = p[I[:, 0]]; r = np.full(len(x), np.inf); acc = np.zeros(len(x)); w = np.maximum(s[I[:, 0]] * .1 * soft, 1e-6); E = np.empty((k - 1, len(x) if kind == "cells" else 0))
     for j in range(1, k) if kind == "cells" else (): o = p[I[:, j]]; l = np.linalg.norm(o - a, axis=1); E[j - 1] = np.where((N[I[:, 0]] * N[I[:, j]]).sum(1) > .1, (D[:, j] ** 2 - D[:, 0] ** 2) / np.maximum(2 * l, 1e-9), 1e3 * big)   # distance to the plane halfway between two centres; those on the other side of a wall do not count
     # Beyond the band the surface alone decides; the constant there keeps the field of ribs and of openings at or below the true distance, and costs no space in files
     if kind == "triangles":   # lines between neighbours: two cells are neighbours if an edge of the mesh leads from one to the other, so that lines never cross

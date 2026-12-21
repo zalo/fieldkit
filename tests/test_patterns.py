@@ -93,3 +93,28 @@ def test_measure_sees_thin_walls():
     """Walls much thinner than the usual cells: the volume has to come out all the same, or a part weighs half of what it does"""
     b = fk.ribs(fk.sphere(60), 14, .4, 5, "in", kind="triangles"); fine = b.mesh(.2).volume; q = b.measure(); assert b.mesh().volume < .5 * fine and abs(q["volume"] - fine) < .02 * fine and q["error"]["volume"] < .1 * fine
     assert fk.box(10).measure()["h"] == fk.box(10).mesh().h   # nothing to refine
+
+
+def test_zones_set_the_density():
+    a, c = fk.box(20).move(-10, 0, 0), fk.box(20).move(10, 0, 0); f = fk.gyroid(5, density=fk.zones([(a, .2)], other=.5)) & fk.box(40, 20, 20)
+    assert (f & a).mesh(.2).volume / 8000 == pytest.approx(.2, abs=.01) and (f & c).mesh(.2).volume / 8000 == pytest.approx(.5, abs=.01)
+    p = np.array([(-15, 0, 0), (-1, 0, 0), (0, 0, 0), (1, 0, 0), (15, 0, 0)], "f4"); read = lambda v: fk.Body(fk.lift(v))(p)
+    assert np.allclose(read(fk.zones([(a, 1.)], other=3., blend=4)), [1, 1.5, 2, 2.5, 3]) and np.allclose(read(fk.zones([(a, 1.), (fk.box(60), 2.)], other=3.))[[0, 4]], [1, 2])   # the first one decides
+
+
+@pytest.mark.parametrize("kind", list(fk.TPMS))
+def test_density_as_a_parameter(kind):
+    live = fk.tpms(kind, 10, density=fk.param("d", .3, min=.1, max=.8)) & fk.box(20)
+    for d in (.15, .3, .7): assert live.set(d=d).mesh(.2).volume / 8000 == pytest.approx(d, abs=.02)
+
+
+def test_voronoi_around_own_points():
+    p = np.random.default_rng(0).uniform(-14, 14, (60, 3)); b = fk.voronoi(fk.box(20), 7, .5, seeds=p, clip="conforming"); assert len(b.graph[1]) > 100 and np.allclose(b.seeds, p)
+
+
+@pytest.mark.parametrize("kind, count", [("triangles", 30), ("cells", 20)])
+def test_ribs_on_a_thin_plate(kind, count):
+    """The nearest centres of a pattern can sit on the other side of a thin plate; the ribs must be whole all the same: every opening between them is closed"""
+    from scipy.ndimage import label
+    r = fk.ribs(fk.box(120, 80, 3), cell=20, width=1., height=2, kind=kind, seed=1); X, Y = np.meshgrid(np.arange(-55, 55, .25), np.arange(-35, 35, .25), indexing="ij"); a, n = label(r(np.stack([X, Y, 0 * X + 2.5], -1).reshape(-1, 3)).reshape(X.shape) > 0)
+    c = np.sort(np.bincount(a.ravel())[1:])[::-1] / 16; assert n > count and c[0] < 900 and c[2] < 450, (n, c[:4])

@@ -47,13 +47,13 @@ def test_gaps():
 
 
 def test_jaw_opens_freely(samples, shell):
-    b, wall = shell; o, skin, holes, hinge, sides, jaw, slit = samples["_head"](); keep = ~(hinge.disc & sides); r = fk.swing(b & jaw & keep, (b - jaw) & keep, "y", (16, 0, -42), range(0, 26, 5), h=.7); assert min(q["gap"] for q in r) > 2.8, r
-    h = samples["head"](); assert h.print_mesh().pieces() == 1; q = h.set(jaw=25); assert q.print_mesh().pieces() == 1 and q.mesh(.8).volume == pytest.approx(h.mesh(.8).volume, rel=.005)
-    p = np.random.default_rng(0).uniform(*b.extent(), (200000, 3)); near = np.abs(b(p)) < 1; assert np.allclose(np.sign(h(p[near])), np.sign(b(p[near])))   # with the slider at 0 it is the shape to print
+    b, wall, _ = shell; o, skin, holes, hinge, sides, jaw, slit = samples["_head"](); keep = ~(hinge.disc & sides); r = fk.swing(b & jaw & keep, (b - jaw) & keep, "y", (16, 0, -42), range(0, 26, 5), h=.7); assert min(q["gap"] for q in r) > 2.8, r
+    h = samples["head"](); assert h.print_mesh().pieces() == 2; q = h.set(jaw=25); assert q.print_mesh().pieces() == 2 and q.mesh(.8).volume == pytest.approx(h.mesh(.8).volume, rel=.005)
+    p = np.random.default_rng(0).uniform(*b.extent(), (200000, 3)); near = (np.abs(b(p)) < 1) & (p[:, 0] > -30); assert np.allclose(np.sign(h(p[near])), np.sign(b(p[near])))   # with the jaw at 0 it is the shape to print, away from the seam
 
 
 def test_split_head(shell):
-    b, wall = shell; s = fk.split(b, fk.plane("x", -44), within=wall, clearance=.2, magnets=(5, 2), spacing=70); c = s.check(h=.7); assert c["seams"][0]["opens"] and c["seams"][0]["gap"] == 0 and [p["separate"] for p in c["pieces"]] == [1, 1]
+    b, wall, _ = shell; s = fk.split(b, fk.plane("x", -44), within=wall, clearance=.2, magnets=(5, 2), spacing=70); c = s.check(h=.7); assert c["seams"][0]["opens"] and c["seams"][0]["gap"] == 0 and [p["separate"] for p in c["pieces"]] == [1, 1]
 
 
 def test_knee_bends_freely(samples):

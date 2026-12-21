@@ -176,9 +176,12 @@ f = fk.foam(block, cell=fk.ramp(fk.pos.x, -18, 18, 5, 9), radius=.5, seed=1)    
 print(f.check, f.report)
 g = fk.foam(block, cell=8, radius=.6, ends="closed", bridge=5)                    # no loose ends, bridges short enough for more materials
 h = fk.foam(block, cell=7, radius=.6, skin=1.2)                                   # inside a closed skin
+k = fk.foam(block, cell=7, radius=.6, skin="net")                                 # struts in the surface as well: the foam still looks like a cylinder
 ```
 
 How well it keeps the rules, measured on twelve cubes of 40 mm with cells of 9 mm, about 1,200 struts each: the check of struts passes all twelve. The check of layers passes six; the other six have one to four small ledges, the longest 1.25 mm and none larger than 2.1 mm2, where a level strut runs close beside another. They stay when the pixels are made finer, so they are real. Whether they matter shows only in a print. About a tenth of the strut length is left out at the cut.
+
+With `skin="net"` struts also follow the surface, under the same rules, so the outline of the part stays visible and no strut ends free. All twelve cubes pass the check of struts, but only one the check of layers; the others have one to four small ledges. So try a few values of `seed` and keep one that passes: of 24 arrangements for the sample `foot` one did. The net makes the cube below 1.5 times as heavy, 2 times as stiff upwards and 3 times sideways. Surfaces that lean out further than the angle, such as the lower half of a ball, cannot carry a net: there the foam narrows to a cone.
 
 What it costs, measured on cubes of 36 mm, cells of 9 mm, struts of 1.2 mm, all with 6.2 % solid. Stiffness from `fk.study` in PLA between two plates, mean of two arrangements:
 

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]; SITE = ROOT / "site"; WEB = ROOT / "
 def run(*cmd, cwd=ROOT): print("$", *cmd, flush=True); subprocess.run([shutil.which(str(cmd[0])) or cmd[0], *map(str, cmd[1:])], cwd=cwd, check=True, env=os.environ | {"PYTHONPATH": str(ROOT / "python")})
 
 
-def samples(): return [v for v in re.findall(r'<option value="([a-z]+)">', (WEB / "design.html").read_text(encoding="utf-8"))]
+def samples(): return [v for v in re.findall(r'<option value="([a-z]+)"', (WEB / "design.html").read_text(encoding="utf-8"))]
 
 
 def build(fresh):

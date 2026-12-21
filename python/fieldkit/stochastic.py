@@ -111,7 +111,7 @@ def voronoi(within, cell=10., radius=.5, seed=0, relax=2, clip="cut", seeds="vol
     b = body(within); live = radius if isinstance(radius, Value) and (radius.node.tag or "").startswith("param") else None; radius = radius if live is None else float(b.values.get(live.node.name, live.node.attrs["value"]))
     if clip not in CLIP: raise ValueError(f"clip is one of {', '.join(CLIP)}, not {clip!r}")
     size = (lambda p: np.full(len(p), float(cell))) if num(cell) else (lambda p: np.maximum(Body(cell, values=b.values)(p).astype(float), 1e-6)); rad = (lambda p: np.full(len(p), float(radius))) if num(radius) else (lambda p: np.maximum(Body(radius, values=b.values)(p).astype(float), 1e-3))
-    deep = clip in ("trimmed", "conforming", "surface"); g = b.offset(-(radius if inset is None else inset)) if deep and not (num(inset) and inset == 0) else b; lo, hi = b.extent(); p = _seeds(g if seeds == "surface" else b, seeds, cell, size, relax, seed, None); span = float((hi - lo).max())
+    deep = clip in ("trimmed", "conforming", "surface"); g = b.offset(-(radius if inset is None else inset)) if deep and not (num(inset) and inset == 0) else b; lo, hi = b.extent(); p = _seeds(g if isinstance(seeds, str) and seeds == "surface" else b, seeds, cell, size, relax, seed, None); span = float((hi - lo).max())
     P = np.zeros((0, 3)); E = np.zeros((0, 2), int); hold = np.zeros(0, int); K3 = np.zeros((0, 3), int); lone = 0
     if deep:
         q = g.mesh(span / 60, sharp=False).verts; small = float(size(q).min()); h = float(h or min(small / 12, span / 60)); m = g.mesh(h, sharp=False)

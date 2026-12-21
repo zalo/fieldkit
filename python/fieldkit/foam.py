@@ -29,8 +29,8 @@ def _points(b, size, cell, jitter, relax, seed):
     return _seeds(b, "volume", float(cell), size, relax, seed, None)
 
 
-def _settle(P, E, tan, fixed, rounds=150, soft=.1, flatten=.3):
-    """Moves nodes until the strut that carries each of them stands within the angle -> (points, the strut below every node or -1)"""
+def _settle(P, E, tan, fixed, rounds=150, soft=.1, flatten=.3, onto=lambda X: X):
+    """Moves nodes until the strut that carries each of them stands within the angle -> (points, the strut below every node or -1). onto: puts nodes that belong to the surface back on it"""
     X = P.copy(); n, m = len(P), len(E); c, s = 1 / math.hypot(1, tan), tan / math.hypot(1, tan)
     for k in range(rounds):
         a, b = E[:, 0], E[:, 1]; turn = X[a, 2] > X[b, 2]; a, b = np.where(turn, b, a), np.where(turn, a, b); d = X[b] - X[a]; w = np.hypot(d[:, 0], d[:, 1]); h = d[:, 2]; lean = np.arctan2(w, h)
@@ -42,17 +42,28 @@ def _settle(P, E, tan, fixed, rounds=150, soft=.1, flatten=.3):
         for i, v in ((a, -q), (b, q)):
             tot += np.bincount(i, np.where((v != 0).any(1), g, 0), n)
             for j in range(3): step[:, j] += np.bincount(i, v[:, j], n)
-        step *= (1.6 / np.maximum(tot, 1))[:, None]; step[fixed] = 0; X += step + (.02 * (1 - k / rounds)) * (P - X)
+        step *= (1.6 / np.maximum(tot, 1))[:, None]; step[fixed] = 0; X = onto(X + step + (.02 * (1 - k / rounds)) * (P - X))
     # struts that are nearly level become exactly level; after that nodes move sideways only
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     h = np.abs(X[E[:, 0], 2] - X[E[:, 1], 2]); w = np.hypot(*(X[E[:, 0]] - X[E[:, 1]])[:, :2].T); hard = np.zeros(m, bool); hard[carry[carry >= 0]] = True; flat = ~hard & (h < flatten) & (h < .2 * w); of = connected_components(coo_matrix((np.ones(int(flat.sum())), (E[flat, 0], E[flat, 1])), (n, n)), directed=False)[1]; cnt = np.bincount(of); z = np.bincount(of, X[:, 2]) / cnt; far = np.zeros(len(cnt)); np.maximum.at(far, of, np.abs(X[:, 2] - z[of])); X[:, 2] = np.where(far[of] < flatten, z[of], X[:, 2]); e = E[hard]
     for _ in range(80):
-        d = X[e[:, 1]] - X[e[:, 0]]; w = np.hypot(d[:, 0], d[:, 1]); over = w - np.abs(d[:, 2]) * tan; bad = over > 0
+        X = onto(X); d = X[e[:, 1]] - X[e[:, 0]]; w = np.hypot(d[:, 0], d[:, 1]); over = w - np.abs(d[:, 2]) * tan; bad = over > 0
         if not bad.any(): break
         q = d[:, :2] * (np.where(bad, over + .01, 0) / np.maximum(w, 1e-12) / 2)[:, None]; tot = np.maximum(np.bincount(e.ravel(), np.repeat(bad, 2), n), 1)
         for j in range(2): X[:, j] += 1.3 * (np.bincount(e[:, 0], q[:, j], n) - np.bincount(e[:, 1], q[:, j], n)) / tot
     return X, carry
+
+
+def _onto(g, Q, on):
+    """Puts the nodes `on` back on the surface of g, at their height where the surface is steep enough for that. Q: the frame of the points"""
+    def f(X):
+        if not on.any(): return X
+        X = X.copy(); q = X[on]
+        for _ in range(2):
+            p = q @ Q; d = g(np.concatenate([p] + [p + s * .01 * a for a in np.eye(3) for s in (1, -1)])).astype(float).reshape(7, -1); n = np.stack([d[1] - d[2], d[3] - d[4], d[5] - d[6]], 1) / .02 @ Q.T; steep = np.hypot(n[:, 0], n[:, 1]) > .5; n[steep, 2] = 0; q = q - n * np.clip(d[0] / np.maximum((n * n).sum(1), .2), -1, 1)[:, None]
+        X[on] = q; return X
+    return f
 
 
 def _carry(P, z, nodes, held, tan, b, most):
@@ -79,20 +90,27 @@ def foam(within, cell=10., radius=.6, seed=0, angle=45., bridge=8., up="+z", str
     relax    how even the cells are: 0 purely random, 2 fairly even
     jitter   start from cells in rows (Kelvin cells, whose struts already are level or at 45 degrees) shaken by this share of their size, instead of from random cells: .1 looks regular, .35 random
     ends     "cut": struts end flush with the surface of the body, where they are held from below; "closed": no loose ends, the foam stops at its last whole struts, except for its feet on the plate
-    skin     thickness of a closed skin around the foam. All ends grow into it. The body itself then has to be printable, and wide level ceilings rest on the foam.
+    skin     "net": struts also lie in the surface, where the walls between the cells meet it, so that the outline of the body stays visible and no strut ends free.
+             Or the thickness of a closed skin around the foam: all ends grow into it, the body itself then has to be printable, and wide level ceilings rest on the foam.
 
     joins    another body, such as a base plate and a lid, that the foam grows into. Where they touch, the ends are held and stay
 
     What hangs below a surface that leans too far has nothing to stand on, so without a skin the foam ends there. The result has .graph (nodes, pairs), .struts, .check (see fk.printable) and .report."""
     if ends not in ("cut", "closed"): raise ValueError(f"ends is 'cut' or 'closed', not {ends!r}")
     if not stretch > 0: raise ValueError("stretch has to be positive")
-    b = body(within); u = _up(up); e1, e2 = _frame(u); e1 = e1 if np.dot(np.cross(e1, e2), u) > 0 else -e1; Q = np.array([e1, e2, u]); k = float(stretch); size = (lambda p: np.full(len(p), float(cell))) if num(cell) else (lambda p: np.maximum(Body(cell, values=b.values)(p).astype(float), 1e-6)); rad = (lambda p: np.full(len(p), float(radius))) if num(radius) else (lambda p: np.maximum(Body(radius, values=b.values)(p).astype(float), 1e-3))
+    net = skin == "net"; skin = 0. if net else skin; b = body(within); u = _up(up); e1, e2 = _frame(u); e1 = e1 if np.dot(np.cross(e1, e2), u) > 0 else -e1; Q = np.array([e1, e2, u]); k = float(stretch); size = (lambda p: np.full(len(p), float(cell))) if num(cell) else (lambda p: np.maximum(Body(cell, values=b.values)(p).astype(float), 1e-6)); rad = (lambda p: np.full(len(p), float(radius))) if num(radius) else (lambda p: np.maximum(Body(radius, values=b.values)(p).astype(float), 1e-3))
     world = lambda q: (q * (1, 1, k)) @ Q; lo, hi = b.extent(); c = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]) @ Q.T / (1, 1, k); W = b.at(lambda p: vector(*[p.x * Q[0, i] + p.y * Q[1, i] + p.z * (k * Q[2, i]) for i in range(3)]), c.min(0), c.max(0))   # the body with up = z and squeezed, so that even cells there are drawn out here
-    small = k ** (-1 / 3); p = _points(W, lambda q: size(world(q)) * small, cell if not num(cell) else float(cell) * small, jitter, relax, seed); lo, hi = W.extent(); V, E, _ = _edges(p, lo, hi); pad = 1.2 * float(size(world(p[:50000])).max()); s = V[E]; E = E[((s.min(1) < hi + pad) & (s.max(1) > lo - pad)).all(1)]; far = (V < lo - 3 * pad) | (V > hi + 3 * pad); E = E[~far.any(1)[E].any(1)]; i, E = np.unique(E, return_inverse=True); P = V[i] * (1, 1, k); E = E.reshape(-1, 2)
+    small = k ** (-1 / 3); p = _points(W, lambda q: size(world(q)) * small, cell if not num(cell) else float(cell) * small, jitter, relax, seed); lo, hi = W.extent(); join = None if joins is None else body(joins)
+    if net:   # struts along the walls of the cells in the surface; not where another body closes it anyway
+        from .stochastic import _straighten, voronoi
+        g = b.offset(-float(np.min(rad(world(p))))); to = lambda B: B.at(lambda q: vector(*[q.x * Q[0, i] + q.y * Q[1, i] + q.z * (k * Q[2, i]) for i in range(3)]), c.min(0), c.max(0)); V, E = voronoi(to(g), float(size(world(p)).mean()), .1, seeds=p, clip="conforming", inset=0, prune=False).graph; E = _straighten(V, E, np.zeros(0, int), .8 * float(np.min(rad(world(p))))); outer = lambda X: np.abs(g(X)) < .1
+        if join is not None: j = join.offset(1.5 * float(np.max(rad(world(p)))))(world(V)) < 0; E = E[~(j[E] & outer(world(V))[E]).all(1)]
+    else: V, E, _ = _edges(p, lo, hi)
+    pad = 1.2 * float(size(world(p[:50000])).max()); s = V[E]; E = E[((s.min(1) < hi + pad) & (s.max(1) > lo - pad)).all(1)]; far = (V < lo - 3 * pad) | (V > hi + 3 * pad); E = E[~far.any(1)[E].any(1)]; i, E = np.unique(E, return_inverse=True); P = V[i] * (1, 1, k); E = E.reshape(-1, 2)
     # nodes closer than the struts are thick become one
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
-    r = rad(P @ Q); l = np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1); j = l < 1.2 * np.minimum(r[E[:, 0]], r[E[:, 1]]); of = connected_components(coo_matrix((np.ones(int(j.sum())), (E[j, 0], E[j, 1])), (len(P),) * 2), directed=False)[1]; n = np.bincount(of); P = np.stack([np.bincount(of, P[:, a]) / n for a in range(3)], 1); E = np.unique(np.sort(of[E], 1), axis=0); E = E[E[:, 0] != E[:, 1]]; first = P.copy(); tan = math.tan(math.radians(angle - .5)); deg = np.bincount(E.ravel(), minlength=len(P)); P, carry = _settle(P, E, tan, deg < 3); moved = np.linalg.norm(P - first, axis=1)
+    r = rad(P @ Q); l = np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1); j = l < 1.2 * np.minimum(r[E[:, 0]], r[E[:, 1]]); of = connected_components(coo_matrix((np.ones(int(j.sum())), (E[j, 0], E[j, 1])), (len(P),) * 2), directed=False)[1]; n = np.bincount(of); P = np.stack([np.bincount(of, P[:, a]) / n for a in range(3)], 1); E = np.unique(np.sort(of[E], 1), axis=0); E = E[E[:, 0] != E[:, 1]]; first = P.copy(); tan = math.tan(math.radians(angle - .5)); deg = np.bincount(E.ravel(), minlength=len(P)); onto = _onto(g, Q, outer(P @ Q)) if net else lambda X: X; P, carry = _settle(P, E, tan, deg < 3, onto=onto); moved = np.linalg.norm(P - first, axis=1)
     # nodes that nothing carries, a handful, get a strut down to the nearest node inside the cone below them
     from scipy.spatial import cKDTree
     a, c = E[:, 0], E[:, 1]; turn = P[a, 2] > P[c, 2]; a, c = np.where(turn, c, a), np.where(turn, a, c); d = P[c] - P[a]; ok = (d[:, 2] > .02) & (np.hypot(d[:, 0], d[:, 1]) <= d[:, 2] * math.tan(math.radians(angle))); has = np.zeros(len(P), bool); has[c[ok]] = True; bare = np.where(~has & (deg >= 3))[0]; extra = []
@@ -101,7 +119,7 @@ def foam(within, cell=10., radius=.6, seed=0, angle=45., bridge=8., up="+z", str
     # knees
     a, c = E[:, 0], E[:, 1]; turn = P[a, 2] > P[c, 2]; a, c = np.where(turn, c, a), np.where(turn, a, c); d = P[c] - P[a]; w = np.hypot(d[:, 0], d[:, 1]); h = d[:, 2]; ok = w <= h * math.tan(math.radians(angle)); level = h <= .01; bent = ~ok & ~level; f = np.where(bent, h * tan / np.maximum(w, 1e-12), 0); q = np.where(bent)[0]; N = P[a[q]] + np.c_[d[q, :2] * f[q, None], h[q]]; ids = len(P) + np.arange(len(q)); keep = np.where(~bent)[0]; new = np.concatenate([np.c_[a[keep], c[keep]], np.c_[a[q], ids], np.c_[ids, c[q]]]); X = np.concatenate([P, N]) @ Q
     from .cad import beams
-    raw = beams(X, new, float(radius) if num(radius) else rad(X), name="foam"); shell = b - b.offset(-skin) if skin else None; shell = shell if joins is None else body(joins) if shell is None else shell | body(joins); solid = raw & b if shell is None else (raw & b) | shell; S = struts(solid); opt = dict(angle=angle, bridge=bridge - .06 * bridge, width=width, up=up, layer=layer, lines=0, local=.5 * width); total = float(S.length.sum()); plate = None; added = len(extra)
+    raw = beams(X, new, float(radius) if num(radius) else rad(X), name="foam"); shell = b - b.offset(-skin) if skin else None; shell = shell if join is None else join if shell is None else shell | join; solid = raw & b if shell is None else (raw & b) | shell; S = struts(solid); opt = dict(angle=angle, bridge=bridge - .06 * bridge, width=width, up=up, layer=layer, lines=0, local=.5 * width); total = float(S.length.sum()); plate = None; added = len(extra)
     if S.base is None: z = S.nodes @ u; plate = float((np.array([[x, y, z_] for x in (b.lo[0], b.hi[0]) for y in (b.lo[1], b.hi[1]) for z_ in (b.lo[2], b.hi[2])]) @ u).min()) if np.isfinite(np.r_[b.lo, b.hi]).all() and np.abs(u).max() > 1 - 1e-9 else float(z.min()); foot = S.cut & (z < plate + 2 * layer); plate = plate if foot.any() else float(z.min())
     tried = set()
     while True:   # leave out what cannot stand: first the struts that begin at the cut, then a new strut for the nodes they carried, and only then the rest

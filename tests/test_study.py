@@ -95,3 +95,12 @@ def test_support_forces_balance_the_load():
     s = fk.study(b, "AlSi10Mg").fix("-x").fix("+x").load(lambda p: (np.abs(p[:, 0] + 25) < 2) & (p[:, 2] > 2.49), force=(0, 0, -200)); r = s.solve(1.25, check=False)
     assert np.allclose(sum(r.reactions), (0, 0, 200), atol=1e-3) and near(r.reactions[0][2], 200 * 75 ** 2 * (3 * 25 + 75) / 100 ** 3, .01)   # clamped at both ends, load at a quarter
     with pytest.warns(UserWarning, match="stopped after"): s._prepare(1.25)[1].solve(0, 1e-9, 5)
+
+
+def test_threads(tmp_path):
+    """The threads of the solver must neither get stuck when there are more of them than processors, nor be more than the process may use"""
+    import os, subprocess, sys
+    run = lambda code, **e: subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=240, env=os.environ | e, check=True).stdout.split()
+    code = "import fieldkit as fk\ns = fk.study(fk.box(30, 10, 10), 'PLA').fix('-x').load('+x', force=(0, 0, -10))\nprint(*[s.solve(h=1., check=False).deflection for _ in range(25)])"
+    many = np.array(run(code, FIELDKIT_THREADS=str(3 * os.cpu_count())), float); one = np.array(run(code, FIELDKIT_THREADS="1"), float); assert np.allclose(many, one, rtol=1e-3)
+    if hasattr(os, "sched_setaffinity"): e = {k: v for k, v in os.environ.items() if k != "FIELDKIT_THREADS"}; assert subprocess.run([sys.executable, "-c", "import os; os.sched_setaffinity(0, {min(os.sched_getaffinity(0))}); from fieldkit import native; print(native.L.fk_threads())"], capture_output=True, text=True, env=e, check=True).stdout.split() == ["1"]

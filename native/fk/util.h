@@ -17,6 +17,10 @@
 #ifndef __wasm__
 #include <thread>
 #endif
+#ifdef __linux__
+#include <cstdio>
+#include <sched.h>
+#endif
 namespace fk {
 using str = std::string;
 using sv = std::string_view;
@@ -34,11 +38,26 @@ inline void progress(double done) { fk_progress(done); }
 inline void progress(double) {}
 #endif
 
+// Processors that this process may really use. In a container or under taskset that can be far fewer than the machine has, and too many threads then wait for each other
+inline int processors() {
+#ifdef __wasm__
+  return 1;
+#else
+  int n = (int)std::max(1u, std::thread::hardware_concurrency());
+#ifdef __linux__
+  cpu_set_t c; CPU_ZERO(&c); if (!sched_getaffinity(0, sizeof c, &c)) if (int k = CPU_COUNT(&c)) n = std::min(n, k);
+  auto limit = [&](const str& f, const str& g) { double a = 0, b = 1e5; if (FILE* q = fopen(f.c_str(), "r")) { int k = fscanf(q, g.empty() ? "%lf %lf" : "%lf", &a, &b); fclose(q); if (k < 1) return; } if (!g.empty()) if (FILE* q = fopen(g.c_str(), "r")) { if (fscanf(q, "%lf", &b) < 1) b = 1e5; fclose(q); } if (a > 0 && b > 0) n = std::min(n, std::max(1, (int)std::ceil(a / b))); };   // "max" is no number: no limit
+  limit("/sys/fs/cgroup/cpu/cpu.cfs_quota_us", "/sys/fs/cgroup/cpu/cpu.cfs_period_us"); str at; if (FILE* q = fopen("/proc/self/cgroup", "r")) { char l[4096]; while (fgets(l, sizeof l, q)) if (!strncmp(l, "0::/", 4)) { at = l + 3; while (!at.empty() && (at.back() == '\n' || at.back() == '/')) at.pop_back(); } fclose(q); }
+  for (;; at.resize(at.rfind('/'))) { limit("/sys/fs/cgroup" + at + "/cpu.max", ""); if (at.empty() || at.rfind('/') == str::npos) break; }   // a limit of any group around it counts
+#endif
+  return n;
+#endif
+}
 inline int threads() {
 #ifdef __wasm__
   return 1;
 #else
-  static int n = [] { const char* e = getenv("FIELDKIT_THREADS"); int v = e ? atoi(e) : 0; return v > 0 ? v : std::max(1u, std::thread::hardware_concurrency()); }(); return n;
+  static int n = [] { const char* e = getenv("FIELDKIT_THREADS"); int v = e ? atoi(e) : 0; return v > 0 ? v : processors(); }(); return n;
 #endif
 }
 // f(i, worker) for i in [0, n), handed out one at a time
@@ -53,7 +72,7 @@ template <class F> void parallel(size_t n, F&& f) {
 // Threads that stay awake between the many short loops of a solver
 struct Team {
 #ifdef __wasm__
-  int n = 1; Team(int) {} template <class F> void run(F&& f) { f(0); }
+  int n = 1; Team(int) {} template <class F> void run(F&& f, int = 1) { f(0); }
 #else
   int n; std::vector<std::thread> t; std::atomic<u32> go{0}; std::atomic<int> left{0}; void (*fn)(void*, int) = nullptr; void* arg = nullptr; bool quit = false;
   static void relax() {
@@ -61,12 +80,14 @@ struct Team {
     __builtin_ia32_pause();
 #endif
   }
-  Team(int k) : n(std::max(1, k)) { for (int w = 1; w < n; w++) t.emplace_back([this, w] { for (u32 seen = 0;; seen++) { for (int s = 0; go.load(std::memory_order_acquire) == seen;) if (++s < 6000) relax(); else go.wait(seen); if (quit) return; fn(arg, w); left.fetch_sub(1, std::memory_order_release); } }); }
-  ~Team() { quit = true; go.fetch_add(1); go.notify_all(); for (auto& x : t) x.join(); }
+  // go: how many take part in this round (lowest 10 bits), and the number of the round. Those who do not take part may miss rounds, so each reads the newest value only.
+  // It must change by exchange and not by store: notify_all looks for sleepers next, and a plain store could become visible after that look, so that a thread falls asleep unseen
+  Team(int k) : n(std::min(1023, std::max(1, k))) { for (int w = 1; w < n; w++) t.emplace_back([this, w] { for (u32 seen = 0, v;;) { for (int s = 0; (v = go.load(std::memory_order_acquire)) == seen;) if (++s < 6000) relax(); else go.wait(seen); seen = v; if (quit) return; if (w >= int(v & 1023)) continue; fn(arg, w); left.fetch_sub(1, std::memory_order_release); } }); }
+  ~Team() { quit = true; go.fetch_add(1024); go.notify_all(); for (auto& x : t) x.join(); }
   Team(const Team&) = delete;
-  template <class F> void run(F&& f) { if (n == 1) { f(0); return; } fn = [](void* a, int w) { (*(std::remove_reference_t<F>*)a)(w); }; arg = (void*)&f; left.store(n - 1); go.fetch_add(1, std::memory_order_release); go.notify_all(); f(0); while (left.load(std::memory_order_acquire)) relax(); }
+  template <class F> void run(F&& f, int k = 1023) { k = std::min(k, n); if (k <= 1) { f(0); return; } fn = [](void* a, int w) { (*(std::remove_reference_t<F>*)a)(w); }; arg = (void*)&f; left.store(k - 1); go.exchange(((go.load(std::memory_order_relaxed) >> 10) + 1) << 10 | u32(k)); go.notify_all(); f(0); for (int s = 0; left.load(std::memory_order_acquire);) if (++s < 6000) relax(); else std::this_thread::yield(); }
 #endif
-  template <class F> void each(size_t m, F&& f, size_t grain = 1) { if (m <= grain) { for (size_t i = 0; i < m; i++) f(i, 0); return; } std::atomic<size_t> next{0}; run([&](int w) { for (size_t i; (i = next.fetch_add(grain)) < m;) for (size_t e = std::min(m, i + grain); i < e; i++) f(i, w); }); }
+  template <class F> void each(size_t m, F&& f, size_t grain = 1) { if (m <= grain) { for (size_t i = 0; i < m; i++) f(i, 0); return; } std::atomic<size_t> next{0}; run([&](int w) { for (size_t i; (i = next.fetch_add(grain)) < m;) for (size_t e = std::min(m, i + grain); i < e; i++) f(i, w); }, (int)std::min<size_t>(1023, (m / grain + 3) / 4)); }
 };
 
 inline bool space(char c) { return c == ' ' || c == '\n' || c == '\t' || c == '\r'; }

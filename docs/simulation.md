@@ -129,7 +129,7 @@ print(fk.permeability(fk.gyroid(10, 1), 10, n=32))                     # mm2, fo
 
 Tubes that lead straight through need between a third and a sixth of the pressure of a gyroid. Triangular ones are also at least twice as stiff in bending as a gyroid. On any body, `fk.ribs(body, cell, width, height=wall, side="in", kind="triangles")` makes such a wall, and `fk.openings` a softer one with round holes.
 
-![A block with screw holes and an eye is taken away until only a bracket of three curved legs is left](images/shaped.webp)
+![A block in the shape of a cross is taken away until only the slender frame of a quadcopter is left](images/shaped.webp)
 
 ## Shapes found by the solver
 

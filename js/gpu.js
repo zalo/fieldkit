@@ -185,7 +185,22 @@ var<workgroup> slot: u32;
 `
 
 // --- rays
-const VIEW = (leaves, colour, exact, reads) => /* wgsl */`
+const SETTLE = (exact, long) => {
+  const refine = `${exact ? `var g = dot(n, r.d) / max(length(n), 1e-20); g = select(min(g, -0.2), max(g, 0.2), g > 0.0); var fo = 0.0; var dt = 0.0; for (var j = 0; j < 3; j++) { let f = fine(r.o + r.d * t); if (j > 0 && dt != 0.0) { let q = (f - fo) / dt; if (q * g > 0.02 * abs(g)) { g = q; } } fo = f; dt = -clamp(f / g, -2.0 * voxel, 2.0 * voxel); t += dt; }
+    p = r.o + r.d * t; even = true; let f0 = field_even(p); even = false; n = vec3f(0); let near = max(min(foot(t) * 0.25, voxel * 0.1), e); for (var j = 0u; j < 4u; j++) { let k = corner(j); n += k * field_even(p + k * near); }` : ''}
+    n = n / max(length(n), 1e-20); out = select(n, -n, dot(n, r.d) > 0.0);`, far = 'let far = U.base.w * vec3f(0.012, 0.035, 0.09)[s];', hide = 'ao += clamp(1.0 - max(f, dot(U.plane.xyz, q) - U.plane.w) / far, 0.0, 1.0) * vec3f(0.26, 0.2, 0.14)[s];'
+  // Two loops are faster to draw. But every call of the field is copied by the compiler, so long fields get one loop with one call: quicker to start, and also to draw
+  return /* wgsl */`fn settle(r: Ray, h: Hit, all: bool) -> Spot {
+  if (h.kind == 2u) { return Spot(r.o + r.d * h.t, U.plane.xyz, h.t, 0.0); } let voxel = U.foot.w; var t = h.t; let e = length(r.o + r.d * t) * 1e-5; let wide = max(${exact ? 'voxel * 0.35' : 'max(voxel * 0.35, foot(t) * 0.3)'}, e); var p = r.o + r.d * t; var n = vec3f(0); var ao = 0.0; var out = vec3f(0);
+  ${long ? `for (var i = 0u; i < 7u; i++) {
+    if (i == 4u) { ${refine} if (!all) { break; } } let s = max(i, 4u) - 4u; ${far} let k = corner(i); let q = p + select(out * far, k * wide, i < 4u); let f = field(q); if (i < 4u) { n += k * f; } else { ${hide} }
+  }` : `for (var i = 0u; i < 4u; i++) { let k = corner(i); n += k * field(p + k * wide); }
+  ${refine}
+  if (all) { for (var s = 0; s < 3; s++) { ${far} let q = p + out * far; let f = field(q); ${hide} } }`}
+  return Spot(p, n, t, ao);
+}`
+}
+const VIEW = (leaves, colour, exact, reads, long) => /* wgsl */`
 @group(0) @binding(2) var<storage, read> OCC: array<u32>;
 @group(0) @binding(3) var<storage, read> STATE: array<u32>;
 @group(0) @binding(4) var<storage, read> CACHE: array<f32>;
@@ -199,52 +214,53 @@ fn foot(t: f32) -> f32 { return U.foot.x * t + U.foot.y; }
 fn trace(o: vec3f, d: vec3f) -> Hit {
   let dd = select(d, vec3f(1e-9), abs(d) < vec3f(1e-9)); let inv = 1.0 / dd; let go = vec3f(dd > vec3f(0)); let s = U.grid.w; let lo = U.grid.xyz; let hi = lo + vec3f(U.dims.xyz) * s; let a = (lo - o) * inv; let b = (hi - o) * inv; let l = min(a, b); let h = max(a, b); var t = max(max(l.x, l.y), max(l.z, 0.0)); var end = min(h.x, min(h.y, h.z)); let none = Hit(1e30, 0u, 0.0);
   let c = dot(U.plane.xyz, o) - U.plane.w; let r = dot(U.plane.xyz, d); var cut = false; if (c + r * t > 0.0) { if (r >= 0.0) { return none; } t = -c / r; cut = true; } else if (r > 0.0) { end = min(end, -c / r); }
-  if (!(t < end)) { return none; } let f0 = field(o + d * t); if (cut && f0 < 0.0) { return Hit(t, 2u, f0); } let sg = select(1.0, -1.0, f0 < 0.0); var fp = f0 * sg; var tp = t; var steep = 1.0; let n = U.dims.xyz; let ns = n / 8u; var left = 480;
-  loop {
-    if (t >= end || left <= 0) { return none; } left--; var c0 = floor((o + d * t - lo) / s); c0 += select(vec3f(0), sign(dd), (lo + (c0 + go) * s - o) * inv <= vec3f(t));   // a ray along a border must not stay in the block behind it
-    let q = clamp(vec3i(c0), vec3i(0), vec3i(n) - 1); let v = vec3u(q); let sp = v >> vec3u(3); let si = (sp.z * ns.y + sp.y) * ns.x + sp.x; let eps = 2e-3 * s + 2e-7 * t;
-    if (OCC[si] == 0u) { let m = (lo + (vec3f(sp) + go) * 8.0 * s - o) * inv; t = max(t, min(m.x, min(m.y, m.z))) + eps; continue; } let k = ((v.z & 7u) * 8u + (v.y & 7u)) * 8u + (v.x & 7u); let m = (lo + (vec3f(v) + go) * s - o) * inv; let te = min(max(t, min(m.x, min(m.y, m.z))), end);
-    if (((OCC[U.dims.w + si * 16u + (k >> 5u)] >> (k & 31u)) & 1u) == 0u) { t = te + eps; continue; }
-    loop {
-      let f = field(o + d * t) * sg; left--;
-      if (f < 0.0) {
-        var ta = tp; var tb = t; var fa = max(fp, 1e-9); var fb = f; for (var i = 0; i < 4; i++) { let w = clamp(fa / (fa - fb), 0.05, 0.95); let tm = ta + (tb - ta) * w; let fm = field(o + d * tm) * sg; if (fm < 0.0) { tb = tm; fb = fm; } else { ta = tm; fa = fm; } } t = ta + (tb - ta) * clamp(fa / (fa - fb), 0.0, 1.0); return Hit(t, select(3u, 1u, sg > 0.0), 0.0);
+  if (!(t < end)) { return none; } let n = U.dims.xyz; let ns = n / 8u; var left = 480; var sg = 1.0; var fp = 0.0; var tp = t; var te = t; var steep = 1.0; var step = 0u; var ta = 0.0; var tb = 0.0; var fa = 0.0; var fb = 0.0; var more = 4;
+  loop {   // step: 0 the start, 1 look for the next block, 2 walk through it, 3 narrow down a hit. All of them share one call of the field, because every further call makes the shader longer and slower to compile
+    if (step == 1u) {
+      loop {
+        if (t >= end || left <= 0) { return none; } left--; var c0 = floor((o + d * t - lo) / s); c0 += select(vec3f(0), sign(dd), (lo + (c0 + go) * s - o) * inv <= vec3f(t));   // a ray along a border must not stay in the block behind it
+        let q = clamp(vec3i(c0), vec3i(0), vec3i(n) - 1); let v = vec3u(q); let sp = v >> vec3u(3); let si = (sp.z * ns.y + sp.y) * ns.x + sp.x; let eps = 2e-3 * s + 2e-7 * t;
+        if (OCC[si] == 0u) { let m = (lo + (vec3f(sp) + go) * 8.0 * s - o) * inv; t = max(t, min(m.x, min(m.y, m.z))) + eps; continue; } let k = ((v.z & 7u) * 8u + (v.y & 7u)) * 8u + (v.x & 7u); let m = (lo + (vec3f(v) + go) * s - o) * inv; te = min(max(t, min(m.x, min(m.y, m.z))), end);
+        if (((OCC[U.dims.w + si * 16u + (k >> 5u)] >> (k & 31u)) & 1u) != 0u) { step = 2u; break; } t = te + eps;
       }
-      if (t > tp) { steep = clamp(abs(f - fp) / (t - tp), 1.0, 4.0); } tp = t; fp = f; if (t >= te || left <= 0) { break; } t = min(te, t + max(f * 0.95 / steep, max(foot(t) * 0.6, s * 0.02)));
     }
-    t = te + eps;
+    var x = t; if (step == 3u) { x = ta + (tb - ta) * clamp(fa / (fa - fb), 0.05, 0.95); } let f = field(o + d * x) * sg;
+    if (step == 0u) { if (cut && f < 0.0) { return Hit(t, 2u, f); } sg = select(1.0, -1.0, f < 0.0); fp = f * sg; step = 1u; continue; }
+    if (step == 3u) { if (f < 0.0) { tb = x; fb = f; } else { ta = x; fa = f; } more--; if (more == 0) { return Hit(ta + (tb - ta) * clamp(fa / (fa - fb), 0.0, 1.0), select(3u, 1u, sg > 0.0), 0.0); } continue; }
+    left--; if (f < 0.0) { ta = tp; tb = t; fa = max(fp, 1e-9); fb = f; step = 3u; continue; }
+    if (t > tp) { steep = clamp(abs(f - fp) / (t - tp), 1.0, 4.0); } tp = t; fp = f; if (t >= te || left <= 0) { t = te + 2e-3 * s + 2e-7 * t; step = 1u; continue; } t = min(te, t + max(f * 0.95 / steep, max(foot(t) * 0.6, s * 0.02)));
   }
 }
-fn slope(p: vec3f, h: f32) -> vec3f { var r = vec3f(0); for (var i = 0u; i < 4u; i++) { let k = corner(i); r += k * field(p + k * h); } return r; }
-fn slope_even(p: vec3f, h: f32) -> vec3f { var r = vec3f(0); for (var i = 0u; i < 4u; i++) { let k = corner(i); r += k * ${exact ? 'field_even' : 'field'}(p + k * h); } return r; }
 struct Ray { o: vec3f, d: vec3f }
 fn ray(p: vec2f) -> Ray { let n = vec2f(p.x / U.view.x * 2.0 - 1.0, 1.0 - p.y / U.view.y * 2.0); let a = U.inv * vec4f(n, 0, 1); let b = U.inv * vec4f(n, 1, 1); let o = a.xyz / a.w; return Ray(o, normalize(b.xyz / b.w - o)); }
-// Moves a hit onto the true surface and gives the normal there
-struct Spot { p: vec3f, n: vec3f, t: f32 }
-fn settle(r: Ray, h: Hit) -> Spot {
-  if (h.kind == 2u) { return Spot(r.o + r.d * h.t, U.plane.xyz, h.t); } let voxel = U.foot.w; var t = h.t; let e = length(r.o + r.d * t) * 1e-5;
-  ${exact ? `let s0 = slope(r.o + r.d * t, max(voxel * 0.35, e)); var g = dot(s0, r.d) / max(length(s0), 1e-20); g = select(min(g, -0.2), max(g, 0.2), g > 0.0); var fo = 0.0; var dt = 0.0; for (var i = 0; i < 3; i++) { let f = fine(r.o + r.d * t); if (i > 0 && dt != 0.0) { let q = (f - fo) / dt; if (q * g > 0.02 * abs(g)) { g = q; } } fo = f; dt = -clamp(f / g, -2.0 * voxel, 2.0 * voxel); t += dt; }
-  let p = r.o + r.d * t; even = true; let f0 = field_even(p); even = false; let n = slope_even(p, max(min(foot(t) * 0.25, voxel * 0.1), e));` : `let p = r.o + r.d * t; let n = slope(p, max(max(voxel * 0.35, foot(t) * 0.3), e));`} return Spot(p, n / max(length(n), 1e-20), t);
-}
-fn open(p: vec3f) -> f32 { return max(field(p), dot(U.plane.xyz, p) - U.plane.w); }
+// Moves a hit onto the true surface and gives the normal there, and with "all" how much of the sky is hidden (ao)
+struct Spot { p: vec3f, n: vec3f, t: f32, ao: f32 }
+${SETTLE(exact, long)}
 fn shade(r: Ray, h: Hit, s: Spot) -> vec3f {
-  let w = foot(s.t);
-  if (h.kind == 2u) { let k = U.foot.z; let x = h.f / k; let px = w / max(abs(dot(U.plane.xyz, r.d)), 0.05); let l = abs(fract(x - 0.5) - 0.5) * k; let line = smoothstep(px * 0.5, px * 1.6, l); let c = ${colour ? 'clamp(tint(s.p), vec3f(0), vec3f(1))' : 'vec3f(0.9, 0.5, 0.16)'}; return c * mix(vec3f(0.45, 0.35, 0.2), vec3f(1), line * 0.35 + 0.65) * mix(0.55, 1.0, smoothstep(0.0, 2.0 * px, -h.f)); }
-  var n = s.n; let inside = dot(n, r.d) > 0.0; if (inside) { n = -n; } var c = ${colour ? 'clamp(tint(s.p), vec3f(0), vec3f(1))' : 'U.base.xyz'}; if (inside) { c *= vec3f(0.62, 0.5, 0.4); }
-  var ao = 0.0; for (var i = 0; i < 3; i++) { let q = U.base.w * vec3f(0.012, 0.035, 0.09)[i]; ao += clamp(1.0 - open(s.p + n * q) / q, 0.0, 1.0) * vec3f(0.26, 0.2, 0.14)[i]; }
+  let w = foot(s.t); let own = ${colour ? 'clamp(tint(s.p), vec3f(0), vec3f(1))' : 'select(U.base.xyz, vec3f(0.9, 0.5, 0.16), h.kind == 2u)'};
+  if (h.kind == 2u) { let k = U.foot.z; let x = h.f / k; let px = w / max(abs(dot(U.plane.xyz, r.d)), 0.05); let l = abs(fract(x - 0.5) - 0.5) * k; let line = smoothstep(px * 0.5, px * 1.6, l); return own * mix(vec3f(0.45, 0.35, 0.2), vec3f(1), line * 0.35 + 0.65) * mix(0.55, 1.0, smoothstep(0.0, 2.0 * px, -h.f)); }
+  var n = s.n; let inside = dot(n, r.d) > 0.0; if (inside) { n = -n; } var c = own; if (inside) { c *= vec3f(0.62, 0.5, 0.4); }
+  let ao = s.ao;
   let sun = normalize(U.right.xyz * -0.95 + U.up.xyz * 1.05 + U.back.xyz * 1.35); let rim = normalize(U.right.xyz * 0.9 + U.up.xyz * -0.2 + U.back.xyz * 0.25); let half = normalize(sun - r.d); let sky = 0.5 + 0.5 * dot(n, U.ground.xyz);
   return c * (mix(vec3f(0.05, 0.043, 0.04), vec3f(0.215, 0.24, 0.28), sky) * (1.0 - ao) + vec3f(0.84, 0.79, 0.73) * max(dot(n, sun), 0.0) * (1.0 - 0.45 * ao) + vec3f(0.075, 0.1, 0.14) * max(dot(n, rim), 0.0)) + vec3f(0.05) * pow(max(dot(n, half), 0.0), 28.0) * (1.0 - ao);
 }
 @group(1) @binding(0) var OUT: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(1) var DEPTH: texture_storage_2d<r32float, write>;
 @group(1) @binding(2) var OLD: texture_2d<f32>;
-@compute @workgroup_size(8, 8) fn march(@builtin(global_invocation_id) g0: vec3u) {
-  let g = vec3u(g0.x, g0.y + J.x, 0); if (f32(g.x) >= U.view.x || f32(g.y) >= U.view.y) { return; } let r = ray(vec2f(g.xy) + 0.5 + U.view.zw); let h = trace(r.o, r.d); var c = vec4f(0); var z = 1.0;
-  if (h.kind > 0u) { let s = settle(r, h); c = vec4f(shade(r, h, s), 1); let q = U.vp * vec4f(s.p, 1); z = q.z / q.w; } if (J.y == 1u) { textureStore(DEPTH, g.xy, vec4f(z, 0, 0, 0)); } else { c = mix(textureLoad(OLD, g.xy, 0), c, 1.0 / f32(J.y)); } textureStore(OUT, g.xy, c);
+@group(1) @binding(5) var HITS: texture_storage_2d<rg32float, write>;   // distance along the ray, and what was hit: 0, 1 or 3 as in Hit, or on a cut face the (negative) field
+@group(1) @binding(6) var HIT: texture_2d<f32>;
+fn pixel(g: vec2u) -> vec2u { return vec2u(g.x, g.y + J.x); }
+fn beyond(g: vec2u) -> bool { return f32(g.x) >= U.view.x || f32(g.y) >= U.view.y; }
+fn through(g: vec2u) -> Ray { return ray(vec2f(g) + 0.5 + U.view.zw); }
+// Two passes, march and paint: each is short, and they compile side by side
+@compute @workgroup_size(8, 8) fn march(@builtin(global_invocation_id) g0: vec3u) { let g = pixel(g0.xy); if (beyond(g)) { return; } let r = through(g); let h = trace(r.o, r.d); textureStore(HITS, g, vec4f(h.t, select(f32(h.kind), min(h.f, -1e-30), h.kind == 2u), 0, 0)); }
+@compute @workgroup_size(8, 8) fn paint(@builtin(global_invocation_id) g0: vec3u) {
+  let g = pixel(g0.xy); if (beyond(g)) { return; } let r = through(g); let v = textureLoad(HIT, g, 0).xy; let h = Hit(v.x, select(u32(max(v.y, 0.0)), 2u, v.y < 0.0), min(v.y, 0.0)); var c = vec4f(0); var z = 1.0;
+  if (h.kind > 0u) { let s = settle(r, h, true); c = vec4f(shade(r, h, s), 1); let q = U.vp * vec4f(s.p, 1); z = q.z / q.w; } if (J.y == 1u) { textureStore(DEPTH, g, vec4f(z, 0, 0, 0)); } else { c = mix(textureLoad(OLD, g, 0), c, 1.0 / f32(J.y)); } textureStore(OUT, g, c);
 }
 @group(1) @binding(3) var<storage, read_write> RES: array<f32>;
 @group(1) @binding(4) var<storage, read> PTS: array<f32>;
-@compute @workgroup_size(1) fn pick() { let r = ray(vec2f(PTS[0], PTS[1])); let h = trace(r.o, r.d); let s = settle(r, h); RES[0] = f32(h.kind); for (var i = 0; i < 3; i++) { RES[1 + i] = s.p[i]; RES[4 + i] = s.n[i]; } RES[7] = h.f; }
+@compute @workgroup_size(1) fn pick() { let r = ray(vec2f(PTS[0], PTS[1])); let h = trace(r.o, r.d); let s = settle(r, h, false); RES[0] = f32(h.kind); for (var i = 0; i < 3; i++) { RES[1 + i] = s.p[i]; RES[4 + i] = s.n[i]; } RES[7] = h.f; }
 @compute @workgroup_size(64) fn probe(@builtin(global_invocation_id) g: vec3u) { let i = g.x + g.y * 4194240u; if (i >= J.y) { return; } let p = vec3f(PTS[3u * i], PTS[3u * i + 1u], PTS[3u * i + 2u]); if (J.x == 1u) { RES[i] = fine(p); } else { RES[i] = field(p); } }
 `
 
@@ -256,14 +272,14 @@ export class FieldView {
   static async create(device, shape, { detail = 128, memory = 96 << 20 } = {}) { const v = new FieldView(); await v._init(device, shape, detail, Math.min(memory, device.limits.maxStorageBufferBindingSize - (20 << 20))); return v }
   async _init(device, shape, detail, memory) {
     Object.assign(this, { device, shape, detail, memory, leaves: shape.leaves, values: Float32Array.from(shape.params), stats: { active: 0, bricks: 0, pending: 0 }, ms: 0, samples: 0, version: 0, slack: .003, age: 0, again: false, fresh: true, scale: .5, sharp: false, flying: 0, todo: [], dirty: true, W: 0, H: 0 }); this.busy = true
-    const np = Math.max(1, Math.ceil(this.values.length / 4)), nl = Math.max(1, this.leaves.length), ls = this.leaves, head = COMMON(np, nl) + LEAFS(ls) + shape.wgsl, C = GPUShaderStage.COMPUTE; this.np = np
+    const np = Math.max(1, Math.ceil(this.values.length / 4)), nl = Math.max(1, this.leaves.length), ls = this.leaves, head = COMMON(np, nl) + LEAFS(ls) + shape.wgsl, C = GPUShaderStage.COMPUTE, long = shape.ops > 1200; this.np = np
     const L = (...e) => device.createBindGroupLayout({ entries: e.map(([binding, o]) => ({ binding, visibility: C, ...o })) }), buf = type => ({ buffer: { type } }), rw = buf('storage'), ro = buf('read-only-storage'), uni = buf('uniform'), job = { buffer: { type: 'uniform', hasDynamicOffset: true } }
-    const build = L([0, uni], [1, ro], [2, rw], [3, rw], [4, rw], [5, rw], [7, job]), look = L([0, uni], [1, ro], [2, ro], [3, ro], [4, ro], [7, job]), out = L([0, { storageTexture: { format: 'rgba16float' } }], [1, { storageTexture: { format: 'r32float' } }], [2, { texture: { sampleType: 'unfilterable-float' } }]), io = L([3, rw], [4, ro]), size = L([0, rw]); this.layouts = { build, look, out, io, size }
+    const build = L([0, uni], [1, ro], [2, rw], [3, rw], [4, rw], [5, rw], [7, job]), look = L([0, uni], [1, ro], [2, ro], [3, ro], [4, ro], [7, job]), out = L([0, { storageTexture: { format: 'rgba16float' } }], [1, { storageTexture: { format: 'r32float' } }], [2, { texture: { sampleType: 'unfilterable-float' } }], [6, { texture: { sampleType: 'unfilterable-float' } }]), hits = L([5, { storageTexture: { format: 'rg32float' } }]), io = L([3, rw], [4, ro]), size = L([0, rw]); this.layouts = { build, look, out, hits, io, size }
     const module = async (name, code) => { const m = device.createShaderModule({ code, label: name }), i = await m.getCompilationInfo(), e = i.messages.find(q => q.type === 'error'); if (e) throw new Error(`${name} shader, line ${e.lineNum}: ${e.message}\n${code.split('\n')[e.lineNum - 1]?.slice(Math.max(0, e.linePos - 60), e.linePos + 80)}`); return m }
     const pipe = (m, entryPoint, layouts) => device.createComputePipelineAsync({ label: entryPoint, layout: device.createPipelineLayout({ bindGroupLayouts: layouts }), compute: { module: m, entryPoint } })
-    const [b, v, x] = await Promise.all([module('build', head.replace(/fn field_even\([^]*?\n}\n/, '') + BUILD(ls, shape.distances) + shape.ranges), module('view', head.replace(/fn field_even\([^]*?\n}\n/, '') + VIEW(ls, shape.colour, false, 0)), shape.distances ? module('exact', head + VIEW(ls, shape.colour, true, shape.reads)) : null]), last = x ?? v, P = this.pipes = {}
-    await Promise.all([...['supers', 'blocks', 'args', ...(shape.distances ? ['dense', 'test', 'fill'] : [])].map(async n => { P[n] = await pipe(b, n, n === 'args' ? [build, size] : [build]) }), pipe(v, 'march', [look, out]).then(p => { P.march = p })])
-    if (!x) P.sharp = P.march; this.ready = Promise.all([x && pipe(x, 'march', [look, out]).then(p => { P.sharp = p; this.touch() }), pipe(last, 'pick', [look, io]).then(p => { P.pick = p }), pipe(last, 'probe', [look, io]).then(p => { P.probe = p })])   // the exact versions take longer to compile; drawing starts without them
+    const [b, v, x] = await Promise.all([module('build', head.replace(/fn field_even\([^]*?\n}\n/, '') + BUILD(ls, shape.distances) + shape.ranges), module('view', head.replace(/fn field_even\([^]*?\n}\n/, '') + VIEW(ls, shape.colour, false, 0, long)), shape.distances ? module('exact', head + VIEW(ls, shape.colour, true, shape.reads, long)) : null]), last = x ?? v, P = this.pipes = {}
+    await Promise.all([...['supers', 'blocks', 'args', ...(shape.distances ? ['dense', 'test', 'fill'] : [])].map(async n => { P[n] = await pipe(b, n, n === 'args' ? [build, size] : [build]) }), pipe(v, 'march', [look, hits]).then(p => { P.march = p }), pipe(v, 'paint', [look, out]).then(p => { P.paint = p })])
+    if (!x) P.sharp = P.paint; this.ready = Promise.all([x && pipe(x, 'paint', [look, out]).then(p => { P.sharp = p; this.touch() }), pipe(last, 'pick', [look, io]).then(p => { P.pick = p }), pipe(last, 'probe', [look, io]).then(p => { P.probe = p })])   // the exact versions take longer to compile; drawing starts without them
     const S = GPUBufferUsage; this.U = this._buffer(320 + 16 * np + 48 * nl, S.UNIFORM); this.J = this._buffer(256 * 64, S.UNIFORM); this.SRC = this._buffer(shape.data.byteLength); device.queue.writeBuffer(this.SRC, 0, shape.data); this.ARGS = this._buffer(64, S.INDIRECT); this.jobs = new Uint32Array(64 * 64); this.nj = 0
     this.stamps = device.features.has('timestamp-query') ? { set: device.createQuerySet({ type: 'timestamp', count: 2 }), buf: device.createBuffer({ size: 16, usage: S.QUERY_RESOLVE | S.COPY_SRC }) } : null; this.pool = []
   }
@@ -308,8 +324,8 @@ export class FieldView {
 
   /** Size of the picture in pixels. */
   resize(W, H) {
-    if (W === this.W && H === this.H) return; const D = this.device, T = GPUTextureUsage, t = (format, usage) => D.createTexture({ size: [W, H], format, usage }), c = T.STORAGE_BINDING | T.TEXTURE_BINDING | T.COPY_SRC; for (const x of this.tex ?? []) x.destroy(); Object.assign(this, { W, H }); const [a, b, m, da, dm] = this.tex = [t('rgba16float', c), t('rgba16float', c), t('rgba16float', c), t('r32float', c), t('r32float', c), t('rgba16float', T.TEXTURE_BINDING | T.COPY_DST | T.COPY_SRC), t('r32float', T.TEXTURE_BINDING | T.COPY_DST | T.COPY_SRC)]
-    const g = (o, d, old) => this._bind('out', { 0: o.createView(), 1: d.createView(), 2: old.createView() }); this.color = this.tex[5]; this.depth = this.tex[6]; this.outs = [g(a, da, b), g(b, da, a), g(m, dm, a)]; this.shown = [1, 1]; this.touch()
+    if (W === this.W && H === this.H) return; const D = this.device, T = GPUTextureUsage, t = (format, usage) => D.createTexture({ size: [W, H], format, usage }), c = T.STORAGE_BINDING | T.TEXTURE_BINDING | T.COPY_SRC; for (const x of this.tex ?? []) x.destroy(); Object.assign(this, { W, H }); const [a, b, m, da, dm] = this.tex = [t('rgba16float', c), t('rgba16float', c), t('rgba16float', c), t('r32float', c), t('r32float', c), t('rgba16float', T.TEXTURE_BINDING | T.COPY_DST | T.COPY_SRC), t('r32float', T.TEXTURE_BINDING | T.COPY_DST | T.COPY_SRC), t('rg32float', T.STORAGE_BINDING | T.TEXTURE_BINDING)]
+    const g = (o, d, old) => this._bind('out', { 0: o.createView(), 1: d.createView(), 2: old.createView(), 6: this.tex[7].createView() }); this.hits = this._bind('hits', { 5: this.tex[7].createView() }); this.color = this.tex[5]; this.depth = this.tex[6]; this.outs = [g(a, da, b), g(b, da, a), g(m, dm, a)]; this.shown = [1, 1]; this.touch()
   }
   /** Is there anything left to improve while the view stands still? */
   get idle() { return !this.busy && this.samples >= 16 && !!this.pipes.sharp }
@@ -317,10 +333,10 @@ export class FieldView {
    *  cam: { matrix, inverse } view-projection, column by column, with depth 0..1; right, up, back: axes of the camera; slope: tan(half field of view), or flat: half height of a parallel view;
    *  plane: [x, y, z, c] keeps what lies below; iso: spacing of the lines on a cut face; color. moving: true while the view or the design changes. Returns false when the GPU is still busy. */
   frame(cam, moving = false) {
-    if (this.flying > (this.ms > 0 && this.ms < 5 ? 3 : 1) || !this.grid) return false; /* browsers report finished work a frame or two late */ const D = this.device, e = D.createCommandEncoder(), still = !moving && !this.busy, S = GPUBufferUsage; this.nj = 0; let w = this.W, h = this.H, rows = h, k = 2, done = true, P = this.pipes.march
+    if (this.flying > (this.ms > 0 && this.ms < 5 ? 3 : 1) || !this.grid) return false; /* browsers report finished work a frame or two late */ const D = this.device, e = D.createCommandEncoder(), still = !moving && !this.busy, S = GPUBufferUsage; this.nj = 0; let w = this.W, h = this.H, rows = h, k = 2, done = true, P = this.pipes.paint
     if (still) { P = this.pipes.sharp ?? P; k = this.samples & 1; const per = this.bandms > 12 ? Math.max(64, up(h * 12 / this.bandms, 8)) : h; rows = Math.min(per, h - this.row); done = this.row + rows >= h } else { w = Math.max(16, Math.round(w * this.scale)); h = Math.max(16, Math.round(h * this.scale)); rows = h; this.samples = this.row = 0; if (this.sharp) P = this.pipes.sharp ?? P }
     const n = still ? this.samples + 1 : 1, q = still && n > 1 ? [halton(n, 2) - .5, halton(n, 3) - .5] : [0, 0]; this._uniforms(cam, w, h, q); const working = this.busy; if (working) this._build(e)
-    const p = e.beginComputePass(this.stamps ? { timestampWrites: { querySet: this.stamps.set, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : {}); p.setPipeline(P); p.setBindGroup(0, this.g.look, this._job(still ? this.row : 0, n)); p.setBindGroup(1, this.outs[k]); p.dispatchWorkgroups(Math.ceil(w / 8), Math.ceil(rows / 8)); p.end()
+    const p = e.beginComputePass(this.stamps ? { timestampWrites: { querySet: this.stamps.set, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } : {}); p.setBindGroup(0, this.g.look, this._job(still ? this.row : 0, n)); for (const [pipe, group] of [[this.pipes.march, this.hits], [P, this.outs[k]]]) { p.setPipeline(pipe); p.setBindGroup(1, group); p.dispatchWorkgroups(Math.ceil(w / 8), Math.ceil(rows / 8)) } p.end()
     if (still) { this.row += rows; if (done) { this.row = 0; this.samples = n } } if (done) { e.copyTextureToTexture({ texture: this.tex[k] }, { texture: this.color }, [w, h]); if (n === 1) e.copyTextureToTexture({ texture: this.tex[still ? 3 : 4] }, { texture: this.depth }, [w, h]); this.shown = [w / this.W, h / this.H] }
     D.queue.writeBuffer(this.J, 0, this.jobs, 0, 64 * this.nj); const r = this.pool.pop() ?? D.createBuffer({ size: 64, usage: S.COPY_DST | S.MAP_READ }); e.copyBufferToBuffer(this.Q, 0, r, 0, 48); if (this.stamps) { e.resolveQuerySet(this.stamps.set, 0, 2, this.stamps.buf, 0); e.copyBufferToBuffer(this.stamps.buf, 0, r, 48, 16) } const t0 = performance.now(), part = rows / h, version = this.version, whole = !this.dirty && !this.todo.length, age = this.age; this.flying++; D.queue.submit([e.finish()])
     r.mapAsync(GPUMapMode.READ).then(() => {

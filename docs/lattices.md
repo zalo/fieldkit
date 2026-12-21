@@ -27,7 +27,7 @@ rods = part | fk.strut_lattice("bcc", grip, .4)                    # beams betwe
 dense_at_skin = fk.gyroid(grip, fk.ramp(grip.depth, 0, 2, 1., .4))
 ```
 
-* To see it, open the viewer with `design.html?sample=contour` (a straight grid next to a lattice that follows the face) or `?sample=mouse` (an imported STEP part with an open top). Both are in `examples/web_samples.py`.
+* To see it, open the viewer with `design.html?sample=mouse` (an imported STEP part with an open top) or `?sample=bends` (one lattice over five faces). Both are in `examples/web_samples.py`.
 * `cells_on(face, cell, layers, depth=, side="in"/"out", count=(u, v))` grows cells from one face. `cells_between(first, second, cell, layers)` fills the space between two faces and turns, flips or shifts the second one so that opposite points match.
 * A face is a build123d face, or `(part, number)` for a face of an imported part.
 * The number of cells is whole, so a pattern closes around a cylinder or a duct without a seam. Cells keep an even length along the face even where the CAD surface is parametrised unevenly.
@@ -148,3 +148,28 @@ swing.turned(plate, 40).preview("turned.png", views=("top",))                   
 | `finger`, one joint | 58 | 1.2 | 0.72 | 32 (45 times as stiff) | 0.18 |
 
 The jaw weighs 51 g and hangs open by about 4 degrees. It opens to 15 degrees with 0.9 N at the chin, and at 25 degrees the highest stress is about 3.4 MPa, where TPU 95A is listed with 8.6. At the end of their range the knee and the finger reach about 9 and 10 MPa at their worst points, so use a softer filament (TPU 85A) or thinner leaves if they have to bend that far often. A finger joint twists almost as easily as it bends (1.5 N mm per degree).
+
+## Zones of different density
+
+Soft robots, grips and cushions often are one lattice with regions of different density: open where the part should bend, denser where it should hold its shape. Draw the regions as bodies over the part and give each one a value:
+
+```python
+import fieldkit as fk
+
+finger = fk.box(18, 16, 80, round=3)                                                   # its front is at -y
+joints = sum(fk.box(30, 26, 14).move(0, -7, z) for z in (-20, 8, 30)) & fk.plane("y", 5.5)
+back = ~fk.plane("y", 5.5)
+density = fk.zones([(joints, .2), (back, .5)], other=.42)                              # the first body that holds a point decides
+soft = (fk.gyroid(8, density=density) & finger).color(fk.zones([(joints, (.9, .4, .14))], other=(.4, .5, .6)))
+
+m = {d: fk.effective(fk.gyroid(8, density=d), 8, "TPU 85A", n=16).material() for d in (.2, .42, .5)}      # each density as a solid material
+tip = fk.box(12, 8, 8).move(0, -5, 40)
+quick = fk.study(finger, [(joints, m[.2]), (back, m[.5]), (finger, m[.42])]).fix("-z").load(tip, force=(0, 0, -1)).solve(h=1.5, check=False)
+print(quick)                                                                           # a tendon along the front pulls with 1 N
+```
+
+* `zones(parts, other=, blend=)` works for every value: density, wall, cell size, colour. `blend` spreads the change over some mm. `density` of `gyroid` and the other surfaces takes a number, a parameter or such a field.
+* The layout above is the one of Miske, Emery and Lipton, *Viscous Thread Printing for Rapid Production of Custom Soft Robotic Bodies* (RoboSoft 2025, [paper](https://transformativerobotlab.com/assets/pdf/VTP_robosoft_2025.pdf)). A dense back along the whole finger lets it bend in one plane only, and soft wedges that open to the front are its joints. They compared triangles, circles and trapezoids; trapezoids bent most evenly. In their process a coiling thread makes the foam; here it is a gyroid that any slicer can print.
+* Computing the zones as solid materials takes a second or two, the lattice itself about ten. For the middle finger of the sample `hand` the two gave 2.1, 2.7 and 2.4 against 2.4, 2.9 and 2.8 degrees per newton at its three joints. The lattice is softer, since its walls end at the surface.
+* Both hold for small bends. At larger ones thin walls buckle, and the finger bends more easily than in proportion.
+* Below about 20 % a gyroid needs large cells to keep walls that a nozzle can lay: at 0.45 mm and 20 % they are 7 mm wide.

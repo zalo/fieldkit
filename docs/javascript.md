@@ -43,13 +43,16 @@ await view.pick(x, y); await view.distance(points)
 * The resolution drops while a slow GPU is moving, and 16 pictures are averaged when it rests.
 * The viewer falls back to triangles without WebGPU, and "Show mesh" shows what an export would contain.
 
-| 900 x 700 pixels, RTX 4090 | One picture, ms | After a parameter change, ms |
-|---|---:|---:|
-| Heat exchanger | 0.2 | 0.5 |
-| Bracket from STEP | 0.5 | 1.0 |
-| Voronoi foam, beams | 0.6 | 1.1 |
-| Conformal duct | 2.8 | 3.9 |
-| Plate sized by stress | 0.7 | 0.9 |
+| 900 x 700 pixels, RTX 4090 | One picture, ms | First picture after a change, ms | Compiling the shaders, ms |
+|---|---:|---:|---:|
+| Heat exchanger | 0.2 | 2.5 | 65 |
+| Bracket from STEP | 0.7 | 2.2 | 69 |
+| Machine foot, foam of beams | 1.0 | | 84 |
+| Wing with ribs | 1.0 | 2.8 | 142 |
+| Prosthetic socket | 1.9 | 2.8 | 169 |
+| Soft hand, 2,900 operations per point | 1.0, bent 3.5 | 2.5, bent 4.8 | 506 |
+
+The change includes the way to the card and back. Compilers copy the field to every place that calls it, and their time grows much faster than the text. The hand took 9.4 s to compile while one shader called it five times; now two short shaders do the work side by side. In `min(x, max(box, part))` the part is only computed where its box is nearer than `x`, so give costly parts of a union a simple box.
 
 Meshing the older samples took 160 to 240 ms per change in the browser. No phone has been measured.
 

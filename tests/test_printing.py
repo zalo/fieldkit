@@ -74,7 +74,7 @@ def test_fast():
     s = fk.struts(fk.voronoi(fk.box(40), 8, .5)); s.printable(); t = min((lambda t: (s.printable(), time.perf_counter() - t)[1])(time.perf_counter()) for _ in range(5)); assert len(s.pairs) > 1500 and t < .05
 
 
-@pytest.mark.parametrize("options", [{}, {"ends": "closed"}, {"jitter": .1, "stretch": 1.}, {"up": "-x"}, {"skin": 1.2}])
+@pytest.mark.parametrize("options", [{}, {"ends": "closed"}, {"jitter": .1, "stretch": 1.}, {"up": "-x"}, {"skin": 1.2}, {"skin": "net"}, {"skin": "net", "up": "-x"}])
 def test_foam(options):
     B = fk.box(30); f = fk.foam(B, 8, .6, seed=2, **options); P, E = f.graph; assert f.check.ok and len(E) > 200 and f.print_mesh().pieces() == 1
     u = np.array([-1., 0, 0]) if "up" in options else np.array([0, 0, 1.]); d = P[E[:, 1]] - P[E[:, 0]]; h = np.abs(d @ u); w = np.sqrt(np.maximum((d ** 2).sum(1) - h ** 2, 0)); level = h < .2; assert (w[~level] <= h[~level] * 1.02 + .42).all() and w[level].max() < 9.5   # one of the two classes

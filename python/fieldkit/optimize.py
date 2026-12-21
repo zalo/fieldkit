@@ -164,7 +164,10 @@ class Topology(_Design):
         PROP = 1.   # kept regions that hang in the air cost as much as this multiple of the work of the loads
         THIN = .62   # stiffness is that of a slightly thinner copy, so that parts too thin to survive that do not pay (Wang, Lazarov, Sigmund 2011)
         for it in range(steps):
-            rho, d = dens(x, THIN); S = soft + (1 - soft) * rho ** p; g.assign(S); J0, (J, e) = J, s._run(k, g, 1e-3); grey = float(4 * (rho * (1 - rho) * c.fill).sum() / total); history.append(J); stage += 1
+            rho, d = dens(x, THIN); S = soft + (1 - soft) * rho ** p; g.assign(S)
+            try: J0, (J, e) = J, s._run(k, g, 1e-3)
+            except N.FieldkitError as q: raise N.FieldkitError(f"the solver failed in step {it + 1} of the search ({q}). Mostly the shape has come apart by then, because the volume is too small to link all loads and supports: try a larger one than {volume:g}") from q
+            grey = float(4 * (rho * (1 - rho) * c.fill).sum() / total); history.append(J); stage += 1
             if progress: progress(it, J, grey)
             chain = lambda v, d, pull=0.: c.even(c.back((layers.back(v, pull) if layers else v) * d)); dJ = chain(-p * (1 - soft) * rho ** (p - 1) * e / S, d, PROP * J); _, d = dens(x); dV = chain(c.fill.astype(float), d); x, guess = _update(x, dJ, dV, lambda z: float((dens(z)[0] * c.fill).sum()) / total, volume, must, .2 / beta ** .5, guess); x = np.where(must, 1., c.even(x))
             if stage >= (12 if beta == 1 else 6) and J0 and abs(J - J0) < 2e-3 * J or stage >= 18:

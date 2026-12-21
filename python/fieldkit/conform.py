@@ -211,7 +211,12 @@ def cells_between(first, second, cell=10., layers=None, count=None, tol=None):
     swap, fs, ft, ds, dt = best[1]
     def far(s, t): x, y = (s if fs > 0 else 1 - s) + ds, (t if ft > 0 else 1 - t) + dt; return B.at(y, x)[0] if swap else B.at(x, y)[0]
     gap = np.linalg.norm(far(s, t) - a, axis=-1); D = float(gap.mean()); cu, cv, cw = _three(cell); LB = B.length[::-1] if swap else B.length; L = [(A.length[k] + LB[k]) / 2 for k in range(2)]; nu, nv = (_numbers(c, count[k] if count is not None else None, L[k], A.closed[k], "uv"[k]) for k, c in enumerate((cu, cv))); nw = _numbers(cw, layers, D, False, "w"); mean = (L[0] / nu, L[1] / nv, D / nw); tol = tol or .01 * min(mean)
-    uv, tri = A.triangles(tol); x, y = A.place(0, uv[:, 0]), A.place(1, uv[:, 1]); P = A.raw(uv[:, 0], uv[:, 1])[0]; solid = _solid(uv, tri, P, far(x, y), "cells"); both = lambda s, t: (lambda p: (p, far(s, t) - p))(A.at(s, t)[0])
+    uv, tri = A.triangles(tol); across = lambda q: far(A.place(0, q[:, 0]), A.place(1, q[:, 1]))
+    for _ in range(6):   # the triangles of the first face can be too long for the second one: split them until both faces are met
+        e, at = np.unique(np.sort(tri[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1), axis=0, return_inverse=True); half = (uv[e[:, 0]] + uv[e[:, 1]]) / 2; Q = across(uv)
+        if len(tri) > 6e4 or np.linalg.norm(across(half) - (Q[e[:, 0]] + Q[e[:, 1]]) / 2, axis=1).max() < 2 * tol: break
+        (a_, b_, c_), (u_, v_, w_) = tri.T, at.reshape(-1, 3).T + len(uv); uv = np.concatenate([uv, half]); tri = np.concatenate([np.stack(q, 1) for q in ((a_, u_, w_), (u_, b_, v_), (w_, v_, c_), (u_, v_, w_))])
+    P = A.raw(uv[:, 0], uv[:, 1])[0]; solid = _solid(uv, tri, P, across(uv), "cells"); both = lambda s, t: (lambda p: (p, far(s, t) - p))(A.at(s, t)[0])
     def forward(q): p, d = both(q[:, 0] / nu, q[:, 1] / nv); return p + d * (q[:, 2:] / nw)
     m = _sampled(both, A.closed, (nu, nv, nw), solid, forward, tol, float(gap.max()), True); m.mean = mean; return m
 

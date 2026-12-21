@@ -22,3 +22,24 @@ def test_exchanger_keeps_its_fluids_apart(samples, values):
     space, _ = label((solid > 0) & ((hot < 0) | (cold < 0))); at = lambda *p: space[tuple(int(np.argmin(abs(a - c))) for a, c in zip(ax, p))]; a, b, c, d = at(-50, 0, 0), at(50, 0, 0), at(23, 0, 26), at(-23, 0, -26)
     assert min(a, b, c, d) > 0 and a == b and c == d and a != c
     assert (space == a)[abs(G[0]) < 15].mean() > .05 and (space == c)[abs(G[0]) < 15].mean() > .05   # both reach the core
+
+
+@pytest.mark.parametrize("tone", [1200, 1500, 3000])
+def test_silencer_has_closed_chambers(samples, tone):
+    """48 chambers, each with a way to the pipe and to nothing else, as large as the formula for their holes assumes"""
+    from scipy.ndimage import label
+    b = samples.silencer().set(tone=tone); h = .3; ax = [np.arange(-33, 33, h), np.arange(-33, 33, h), np.arange(3, 57, h)]; G = np.stack(np.meshgrid(*ax, indexing="ij"), -1); air = np.concatenate([b(p) for p in np.array_split(G.reshape(-1, 3).astype("f4"), 24)]).reshape(G.shape[:3]) > 0; r = np.hypot(G[..., 0], G[..., 1])
+    a, _ = label(air & (r > 19.7)); n = np.bincount(a.ravel()) * h ** 3; n[0] = 0; n[a[0, 0, 0]] = 0; v = np.sort(n[n > 200]); assert len(v) == 48 and np.abs(v[:24] / 1012 - 1).max() < .04 and np.abs(v[24:] / 1101 - 1).max() < .04   # without the holes themselves
+    a, _ = label(air); inside = a[len(ax[0]) // 2, len(ax[1]) // 2, 90]; rooms = np.isin(label(air & (r > 19.7))[0], np.flatnonzero(n > 200)); assert (a[rooms] == inside).all() and a[0, 0, 0] != inside
+
+
+def test_damper_and_wing_hang_together(samples):
+    d = samples.damper(); assert all(d.set(**k).print_mesh().pieces() == 6 for k in ({}, dict(wall=1.2, apart=3.5, open=10)))
+    w = samples.wing()
+    for k in ({}, dict(open=0), dict(open=0, ribs=4), dict(open=0, cell=40, skin=.4)): c = w.set(**k).connections(); assert len(c.pieces) - len(c.scraps) == 1 and sum(p["volume"] for p in c.scraps) < .5, (k, c)   # a mesh of walls this thin can lose the tip of a rib as a crumb
+
+
+def test_hand_has_zones(samples):
+    """Joints take a fifth of the space, bones and back about twice as much, and everything is one piece"""
+    b = samples.hand(); assert b.mesh(.4).pieces() == 1; r = np.random.default_rng(0); full = lambda c, e: float((b(r.uniform(np.array(c) - e, np.array(c) + e, (60000, 3)).astype("f4")) < 0).mean())
+    joint, bone = full((-10 - .026 * 9, 1.5, 100), (4, 3, 2.6)), full((-10 - .026 * 26, 1.5, 117), (4, 3, 4)); assert .12 < joint < .28 and .34 < bone < .5 and bone > 1.6 * joint, (joint, bone)

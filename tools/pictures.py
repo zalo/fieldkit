@@ -2,7 +2,7 @@
 
     python tools/pictures.py                          all of them, in the standard browser
     python tools/pictures.py --cdp http://localhost:9222     in a tab of a running Chrome that was started with --remote-debugging-port=9222
-    python tools/pictures.py cooler split             only these
+    python tools/pictures.py cooler drone             only these
     python tools/pictures.py --sheets /tmp/look       and sheets with several frames of each picture on a light and a dark ground, for checking
 
 The pictures come from the field itself, through js/gpu.js, the renderer of the viewer: needs js/fieldkit.wasm and a browser with WebGPU and a graphics card. The frames have no background, so they suit light and dark pages.
@@ -30,6 +30,28 @@ def halves():
     way = [.5 if p.measure(3)["centroid"][0] > 0 else -.5 for p in s]; return (s[0].move(g * way[0], 0, 0).color(BLUE) | s[1].move(g * way[1], 0, 0).color(ORANGE)).named("Pod in two prints")
 
 
+def sample(name):
+    """A sample of the viewer, made first if its file is missing"""
+    f = DESIGNS / f"{name}.3mf"
+    if not f.exists(): subprocess.run([sys.executable, ROOT / "examples/web_samples.py", DESIGNS, name], check=True, env=os.environ | {"PYTHONPATH": str(ROOT / "python")})
+    return fk.load(f)[0]
+
+
+def loaded():
+    """The lightweight bracket held at its two bolt holes, with 400 N of belt tension in the motor bore, coloured by the stress in the lattice itself"""
+    part = fk.step(ROOT / "examples/step/machined_bracket.step"); r = fk.study(sample("bracket"), "AlSi10Mg").fix((part, [49, 54])).load((part, 20), force=(0, -283, 283), bearing=True).solve(); most = .1 * 92 / r.deflection
+    return r.deformed(fk.param("deform", round(most / 2, -1), min=0, max=round(most, -1), unit="x")).named("Bracket under load")
+
+
+def contour():
+    """The same cubic lattice on the same freeform face, twice. Blue: a straight grid, cut off by the shape. Orange: cells made with cells_on, whose rows follow the face"""
+    import build123d as bd
+    f = lambda x, y: 8 * math.sin(x / 70 * 2.1 * math.pi + .5) * math.cos(y / 50 * .8 * math.pi) + 3 * math.sin(y / 50 * math.pi); line = lambda n, w: [w * (i / (n - 1) - .5) for i in range(n)]
+    top = bd.Face.make_surface_from_array_of_points([[bd.Vector(x, y, f(x, y)) for y in line(9, 50)] for x in line(13, 70)]); block = (bd.Part() + bd.Solid.extrude(top, bd.Vector(0, 0, -40))) & bd.Box(200, 200, 40).move(bd.Location((0, 0, 4))); size = (7, 7, 5)
+    part = fk.cad(block, name="block").color((.3, .35, .41)); cells = fk.cells_on(max((g for g in block.faces() if g.geom_type == bd.GeomType.BSPLINE), key=lambda g: g.area), size, layers=2, side="out")
+    follows, straight = part | fk.strut_lattice("cubic", cells.unclipped(), .55).color(ORANGE), part | (fk.strut_lattice("cubic", size, .55) & cells.solid).color(BLUE); return (straight.move(-41, 0, 0) | follows.move(41, 0, 0)).connected(.4, keep=2).named("Straight grid, and following the face")
+
+
 # --- what is shown. at: angle around the part and height of the eye in degrees; t runs from 0 to 1 over a moving picture and ends where it began
 def swing(t, lo, hi): return lo + (hi - lo) * (.5 - .5 * math.cos(2 * math.pi * t))
 def ease(t, a, b): q = min(1, max(0, (t - a) / (b - a))); return q * q * (3 - 2 * q)
@@ -40,17 +62,18 @@ def hold(t, lo, hi):   # like swing, but it rests at both ends
 TILE = (560, 420)
 STILLS = {   # name: (design, options)
     n: (n, dict(size=TILE) | o) for n, o in dict(
-        knee=dict(at=(-60, 14)), finger=dict(at=(-50, 22)), bends=dict(at=(-55, 30)), contour=dict(at=(-62, 34)), mouse=dict(at=(-50, 34)), brace=dict(at=(-52, 26)), socket=dict(at=(-60, 18)), cover=dict(at=(-50, 12)), struts=dict(at=(-50, 12)),
-        optimised=dict(at=(-52, 22), fit=dict(block=100)), armadillo=dict(at=(-70, 12)), ball=dict(at=(-45, 30)), arm=dict(at=(-72, 18)), fibres=dict(at=(-55, 28)), foam=dict(at=(-55, 18)), foot=dict(at=(-55, 16)), pad=dict(at=(-55, 34)), duct=dict(at=(-55, 28), cut=("y", .5)), plate=dict(at=(-60, 38)), bracket=dict(at=(-62, 22), cut=("y", .07)), exchanger=dict(at=(-55, 28), cut=("y", .5)), cushion=dict(at=(-150, 16), cut=("y", .45)), loaded=dict(at=(-62, 22)),
+        insole=dict(at=(-62, 48)), socket=dict(at=(-60, 24)), cover=dict(at=(-50, 12)), brace=dict(at=(-52, 26)), knee=dict(at=(-60, 14)), finger=dict(at=(-50, 22)), hand=dict(at=(-72, 18)), fibres=dict(at=(-55, 28)),
+        drone=dict(at=(-58, 32), fit=dict(block=100)), wing=dict(at=(-76, 20)), bracket=dict(at=(-62, 22), cut=("y", .07)), bends=dict(at=(-55, 30)), damper=dict(at=(-52, 20), set=dict(open=0)), silencer=dict(at=(-72, 24), set=dict(open=170)), foot=dict(at=(-55, 16)), exchanger=dict(at=(-55, 28), cut=("y", .5)), mouse=dict(at=(-50, 34)), armadillo=dict(at=(-70, 12)),
     ).items()
-} | {"cooler": (cooler, dict(size=(720, 420), at=(-62, 26), cut=("y", .5))), "social": ("bends", dict(size=(1280, 640), at=(-55, 26), margin=.08, ground=(20, 23, 26)))}   # social: for links to the site, and Settings > Social preview on GitHub
+} | {"contour": (contour, dict(size=TILE, at=(-62, 34))), "cooler": (cooler, dict(size=(720, 420), at=(-62, 26), cut=("y", .5))), "social": ("bends", dict(size=(1280, 640), at=(-55, 26), margin=.08, ground=(20, 23, 26)))}   # social: for links to the site, and Settings > Social preview on GitHub
 MOVING = {   # name: (design, seconds, options of the picture at time t)
     "turntable": ("bends", 5., lambda t: dict(size=(720, 390), at=(-55 + 360 * t, 26))),
-    "shaped": ("optimised", 5., lambda t: dict(size=TILE, at=(-52, 22), set=dict(block=hold(t, 100, 0)), fit=dict(block=100))),   # the same view as the still picture `optimised`
+    "shaped": ("drone", 5., lambda t: dict(size=TILE, at=(-58, 32), set=dict(block=hold(t, 100, 0)), fit=dict(block=100))),   # the same view as the still picture `drone`
+    "grip": ("hand", 4., lambda t: dict(size=TILE, at=(-58, 16), set=dict(pull=hold(t, 0, 12)), fit=dict(pull=0))),
     "cells": ("bracket", 4., lambda t: dict(size=TILE, at=(-62, 22), cut=("y", .07), set=dict(cell=swing(t, 20, 8)))),
     "section": ("exchanger", 5., lambda t: dict(size=TILE, at=(-55, 28), cut=("y", hold(t, 0, .8)))),
     "seam": (halves, 6., lambda t: dict(size=(680, 340), at=(-57 - 66 * (ease(t, .2, .5) - ease(t, .7, 1)), 18), set=dict(apart=40 * (ease(t, 0, .2) - ease(t, .5, .7))), fit=dict(apart=40))),   # open, look at the other side, close, look back
-    "load": ("loaded", 3., lambda t: dict(size=TILE, at=(-55, 26), set=dict(deform=swing(t, 0, 1)), share=True)),
+    "load": (loaded, 3., lambda t: dict(size=TILE, at=(-55, 26), set=dict(deform=swing(t, 0, 1)), share=True)),
 }
 FPS = 20
 

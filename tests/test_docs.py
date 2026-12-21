@@ -42,7 +42,7 @@ def _anchors(t): return {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for
 
 
 def test_links():
-    every = {**TEXT, **{p: p.read_text(encoding="utf-8") for p in (ROOT / "docs/api.md", ROOT / "CHANGELOG.md", ROOT / "SECURITY.md", ROOT / "THIRD_PARTY.md", ROOT / "research/README.md") if p.exists()}}; menu = set(re.findall(r'<option value="([a-z]+)">', (ROOT / "web/design.html").read_text(encoding="utf-8"))); bad = []
+    every = {**TEXT, **{p: p.read_text(encoding="utf-8") for p in (ROOT / "docs/api.md", ROOT / "CHANGELOG.md", ROOT / "SECURITY.md", ROOT / "THIRD_PARTY.md", ROOT / "research/README.md") if p.exists()}}; menu = set(re.findall(r'<option value="([a-z]+)"', (ROOT / "web/design.html").read_text(encoding="utf-8"))); bad = []
     page = ROOT / "web/index.html"; every[page] = page.read_text(encoding="utf-8")
     for p, t in every.items():
         plain = re.sub(r"```.*?```|`[^`\n]*`", "", t, flags=re.S)

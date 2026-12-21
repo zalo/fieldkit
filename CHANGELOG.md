@@ -9,6 +9,7 @@ First public version.
 * Bodies as fields: solids, booleans with rounds and chamfers, offsets, shells, warps, sweeps.
 * Imported CAD through STEP files or build123d, with exact, meshed and sampled distances.
 * Lattices: minimal surfaces, struts, honeycombs, Voronoi and adaptive surfaces, cells that follow one or several CAD faces, openings and ribs on any surface, fibres along free directions, spoked hinges and auxetic sheets.
+* Zones of different density, wall or colour inside one lattice.
 * Studies: stress, heat, effective stiffness, air and liquid flow, topology optimisation, grading by load.
 * Tetrahedral meshes for Netgen, Gmsh, CalculiX, Abaqus, Nastran and ParaView, checked for gaps and crossings, and export of complete load cases.
 * Checks: thickness, loose pieces and thin necks, and what a filament printer cannot print without supports; foams that carry themselves while they grow.

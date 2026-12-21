@@ -1,7 +1,7 @@
 """Lattices and fields that drive them. Cell size, thickness and radius may be numbers, parameters or fields.
 
 Lattices fill all of space; intersect them with a body:   part = shell | (fk.gyroid(8, 0.8) & part)"""
-import math
+import functools, math
 import numpy as np
 from . import graph as G
 from .graph import function, lift, op, pos, sqrt, maximum, minimum, norm, vector, where, clip, atan2, sin, cos, Vec3, Value, Function, const
@@ -46,7 +46,7 @@ def tpms(kind, cell=10., thickness=None, density=None, solid=None, space=None):
 
     cell       size of the repeating cell: a number, (x, y, z), a field for grading, or a cell map that follows CAD faces (cells_on, cells_between)
     thickness  wall thickness (number or field)
-    density    instead of thickness: the filled fraction, 0..1
+    density    instead of thickness: the filled fraction, 0..1; a number, or a field such as fk.zones(...)
     solid      instead of a wall: fill one side of the surface, moved outwards by this distance (0 gives two equal halves)
     space      a mapping of positions such as fk.cylindrical(24, 10)"""
     if sum(v is not None for v in (thickness, density, solid)) > 1: raise ValueError("choose one of thickness, density and solid")
@@ -54,7 +54,7 @@ def tpms(kind, cell=10., thickness=None, density=None, solid=None, space=None):
         if space is not None: raise ValueError("a cell map already says where the cells are; leave out space")
         r = _tpms_fn(kind)(cell.uvw * PI2); L = cell.size; g, low = r["gradient"], FIT[kind][1]; d = (r["distance"] * (maximum(norm(g), low) / maximum(cell.slope(g), norm(lift((1., 1., 1.)) / L) * (low * 3 ** -.5)))).named(kind)
         if solid is not None: return cell.clip(Body(d - solid, name=kind))
-        if density is not None: thickness = _thickness(kind, float(density)) * G.power(L.x * L.y * L.z, 1 / 3)
+        if density is not None: thickness = _thickness(kind, density) * G.power(L.x * L.y * L.z, 1 / 3)
         return cell.clip(Body(abs(d) - lift(1. if thickness is None else thickness) * .5, name=kind))
     q = _space(space); cv = isinstance(cell, (tuple, list)); r = _tpms_fn(kind)(q * (PI2 / lift(cell)) if not cv else q * lift([PI2 / float(c) for c in cell])); g, low = r["gradient"], FIT[kind][1]
     if num(cell) and space is None: d = r["distance"] * cell
@@ -64,14 +64,22 @@ def tpms(kind, cell=10., thickness=None, density=None, solid=None, space=None):
         d = r["distance"] * (maximum(norm(g), low) / k)
     d = d.named(kind)
     if solid is not None: return Body(d - solid, name=kind)
-    if density is not None: thickness = _thickness(kind, float(density)) * (lift(cell) if not cv else float(np.prod(cell)) ** (1 / 3))
+    if density is not None: thickness = _thickness(kind, density) * (lift(cell) if not cv else float(np.prod(cell)) ** (1 / 3))
     return Body(abs(d) - lift(1. if thickness is None else thickness) * .5, name=kind)
 
 
+@functools.cache
+def _filled(kind): g = (np.arange(64) + .37) / 64; p = np.stack(np.meshgrid(g, g, g, indexing="ij"), -1).reshape(-1, 3); return np.sort(np.abs(G.run(np, [_tpms_fn(kind).outputs["distance"]], {"pos": p * PI2})[0]))
+@functools.cache
+def _fit(kind): d = np.linspace(.03, .95, 60); t = 2 * np.quantile(_filled(kind), d); return tuple(np.linalg.lstsq(np.stack([d ** i for i in range(1, 7)], 1) / t[:, None], np.ones(60), rcond=None)[0])
 def _thickness(kind, density):
     """Wall thickness, for a cell of size 1, that fills a fraction of space."""
-    if not 0 < density < 1: raise ValueError("density is a fraction between 0 and 1")
-    g = (np.arange(48) + .5) / 48; p = np.stack(np.meshgrid(g, g, g, indexing="ij"), -1).reshape(-1, 3); return 2 * float(np.quantile(np.abs(G.run(np, [_tpms_fn(kind).outputs["distance"]], {"pos": p * PI2})[0]), density))
+    if isinstance(density, Value) and G._k(density) is None:   # a field or a parameter: a polynomial, within 4 %
+        d, r = clip(density, .02, .95), lift(0.)
+        for c in _fit(kind)[::-1]: r = (r + c) * d
+        return r
+    if not 0 < float(density) < 1: raise ValueError("density is a fraction between 0 and 1")
+    return 2 * float(np.quantile(_filled(kind), float(density)))
 
 
 def gyroid(cell=10., thickness=None, **k): """Gyroid wall; see tpms for the options."""; return tpms("gyroid", cell, thickness, **k)
@@ -239,6 +247,17 @@ def spherical(cells, cell=10.):
 def ramp(field, start, end, low=0., high=1., smooth=False):
     """`low` where the field is below start, `high` above end, and a straight or smooth transition between. field may be a body (its distance)."""
     t = clip((lift(field) - start) / (lift(end) - start), 0, 1); t = t * t * (3 - t * 2) if smooth else t; return lift(low) + (lift(high) - low) * t
+
+
+def zones(parts, other=0., blend=0.):
+    """A value for each region of a part, such as the density of a lattice, a wall thickness, a cell size or a colour.
+
+    parts   list of (body, value). Where bodies overlap, the first one decides, as in fk.study(part, [(body, material), ...])
+    other   value outside all of them
+    blend   width of the change across the border of a body, in mm: 0 is a step"""
+    r = lift(other)
+    for b, v in list(parts)[::-1]: d, v = (b.field if hasattr(b, "field") else lift(b)), lift(v); r = where(d < 0, v, r) if num(blend) and blend == 0 else r + (v - r) * clip(.5 - d / blend, 0, 1)
+    return r
 
 
 def _permute(x): return op("mod", (x * 34 + 1) * x, 289.)

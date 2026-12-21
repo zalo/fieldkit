@@ -88,3 +88,11 @@ def test_grid_and_use(tmp_path):
     part = fk.gyroid(8, fk.ramp(f, 1, 5, .4, 2.)) & fk.box(36); thin, thick = (part & fk.box(10).move(x, 0, 0) for x in (-12, 12)); assert thin.mesh(.2).volume < .7 * thick.mesh(.2).volume
     part.save(tmp_path / "g.3mf"); b = fk.load(tmp_path / "g.3mf").bodies[0]; assert np.abs(b(q) - part(q)).max() < 1e-6; t = part.torch(); import torch
     assert np.abs(t(torch.tensor(q[:200])).detach().numpy() - part(q[:200])).max() < 1e-3
+
+
+@pytest.mark.parametrize("turned", [False, True])
+def test_cells_between_reach_a_face_that_bulges(turned):
+    """The triangles of a cylinder run from end to end. Cells to a face that bulges in the middle must still reach it, whichever face comes first"""
+    circle = lambda r, z: bd.Wire.make_circle(r, bd.Plane((0, 0, z))); side = lambda s: max(s.faces(), key=lambda f: f.area); f = [side(bd.Solid.make_cylinder(19.4, 50)), side(bd.Solid.loft([circle(22, 0), circle(31, 25), circle(22, 50)]))]
+    c = fk.cells_between(*f[::-1] if turned else f, 5, layers=2); r = np.linspace(19.5, 30.9, 7); w = fk.Body(c.w, (-40, -40, 0), (40, 40, 50))(np.stack([r, 0 * r, 0 * r + 25], 1)); want = (r - 19.4) / 11.6 * 2
+    assert np.abs(w - (2 - want if turned else want)).max() < .03 and c.solid.extent()[1][0] == pytest.approx(31, abs=.1)

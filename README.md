@@ -23,12 +23,12 @@ Python 3.12 or newer. The C++ core is compiled during the installation, in one t
 
 <table>
 <tr>
-<td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=optimised"><img src="docs/images/shaped.webp" alt="A grey block with four screw holes and an eye is taken away from one side until only a bracket of three curved legs is left, and comes back"></a></td>
-<td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=optimised"><img src="docs/images/optimised.webp" alt="The finished bracket: legs run from four screws to an eye, coloured by stress, highest around the screws"></a></td>
+<td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=drone"><img src="docs/images/shaped.webp" alt="A grey block in the shape of a cross is taken away from one side until only the slender frame of a quadcopter is left, and comes back"></a></td>
+<td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=drone"><img src="docs/images/drone.webp" alt="The finished frame: four arms like bones around an open middle, coloured by stress"></a></td>
 </tr>
 </table>
 
-`fk.topology` got a block, four screws, an eye, and three loads on it: 3,000 N upwards, 2,000 N forwards, 800 N sideways. It kept the 12 % of the block that carries them best. `printed="+z"` keeps overhangs small, and `angle=` sets how far a surface may lean; small overhangs of up to 2 mm remain around the eye. That is the geometry; the bracket has not been printed. The colour is the highest stress of the three loads. Its peak still changes by about 25 to 35 % with the cell size, so there is no safety factor here. The program is `optimised` in [examples/web_samples.py](examples/web_samples.py), and [Simulation](docs/simulation.md#shapes-found-by-the-solver) explains the method.
+`fk.topology` got the space that a quadcopter may fill, its mounts for motors, electronics and battery, and five loads: full thrust, two motors alone in two ways, and a knock against one motor from the front and from below. In flight nothing holds a frame, so the inertia of motors, battery and electronics balances every load. It kept the third of the space that carries all this best, 97 g in solid nylon. `printed="+z"` keeps overhangs small, and `angle=` sets how far a surface may lean; overhangs of up to 2 mm remain. The colour is the highest stress of the five loads. Nobody has printed or flown the frame. The program is `drone` in [examples/web_samples.py](examples/web_samples.py), and [Simulation](docs/simulation.md#shapes-found-by-the-solver) explains the method.
 
 ## A first part
 
@@ -56,54 +56,73 @@ These pictures are drawn from the design itself on the GPU, as in the viewer. No
 
 <table>
 <tr>
-<td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=bracket"><img src="docs/images/cells.webp" alt="A bracket from a STEP file, cut open. The cells of its gyroid filling shrink from 20 to 8 mm and grow again while the skin stays the same"></a><br><b>A parameter changes.</b> Gyroid in a STEP part, denser towards the mounting face, cells from 8 to 20 mm.</td>
+<td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=hand"><img src="docs/images/grip.webp" alt="A soft hand of grey foam with orange joints closes its fingers and opens them again"></a><br><b>A soft hand closes.</b> Its joints bend because the lattice is thinner there. The angles come from a study of each finger; strongly bent, they are estimates.</td>
 <td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=exchanger"><img src="docs/images/section.webp" alt="A cutting plane moves through a heat exchanger and shows one wavy wall with orange channels on one side and blue ones on the other, each with its own two ports"></a><br><b>A section moves through a heat exchanger.</b> Orange and blue are two fluids that never meet: one gyroid wall between them, and each port opens to one side only.</td>
 </tr>
 <tr>
-<td><img src="docs/images/seam.webp" alt="A pod with a pierced gyroid wall comes apart in the middle and closes again. The blue half has a tongue along the seam, the orange half a groove"><br><b>One part, two prints.</b> <code>fk.split</code> makes the seam solid, with a tongue and a groove, and the lattice runs on across it.</td>
-<td><a href="https://zalo.github.io/fieldkit/design.html?sample=loaded"><img src="docs/images/load.webp" alt="A bracket bends under load, shown enlarged, with colours from blue for low to red for high stress"></a><br><b>Stress and deflection.</b> <code>fk.study</code> computed them on the lattice itself. Here the movement is enlarged.</td>
+<td><a href="https://zalo.github.io/fieldkit/design.html?sample=bracket"><img src="docs/images/cells.webp" alt="A bracket from a STEP file, cut open. The cells of its gyroid filling shrink from 20 to 8 mm and grow again while the skin stays the same"></a><br><b>A parameter changes.</b> Gyroid in a STEP part, denser towards the mounting face, cells from 8 to 20 mm.</td>
+<td><img src="docs/images/load.webp" alt="A bracket bends under load, shown enlarged, with colours from grey for low to red for high stress"><br><b>Stress and deflection.</b> <code>fk.study</code> computed them on the lattice itself. Here the movement is enlarged.</td>
 </tr>
 </table>
 
 ## Gallery
 
-Each picture opens the sample in the viewer. All of them are made by [examples/web_samples.py](examples/web_samples.py).
+Each picture opens the sample in the viewer. All of them are made by [examples/web_samples.py](examples/web_samples.py). Nothing here has been printed yet; what the samples promise is computed.
+
+### Wearables, prosthetics and orthotics
 
 <table>
 <tr>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=contour"><img src="docs/images/contour.webp" alt="Two blocks with the same wavy top. On the left a straight blue grid is cut off by the surface, on the right orange rows follow it"></a><br><b>Contour lattice.</b> The same lattice twice: a straight grid (blue), and rows that follow the CAD face (orange).</td>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=mouse"><img src="docs/images/mouse.webp" alt="A computer mouse whose top is an orange lattice that follows its curved surface"></a><br><b>Mouse.</b> The top face of a STEP part becomes an open lattice, two layers deep.</td>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=bends"><img src="docs/images/bends.webp" alt="A bent sheet metal bracket covered by an orange lattice"></a><br><b>Bent sheet metal.</b> One lattice over five faces, both bends and around the openings.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=insole"><img src="docs/images/insole.webp" alt="A foam insole in orange and grey, orange under the heel and the ball of the foot"></a><br><b>Insole.</b> Readings of a pressure mat set the thickness of the gyroid walls: soft where the pressure peaks (orange), firm in the arch.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=socket"><img src="docs/images/socket.webp" alt="A socket for a lower leg with round openings in its grey shell and an orange net along the inside"></a><br><b>Prosthetic socket.</b> The openings follow the surface and close where the load is. Inside, upright struts carry a fine net against the skin.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=cover"><img src="docs/images/cover.webp" alt="A calf-shaped cover of rounded, irregular cells"></a><br><b>Prosthetic cover.</b> The whole wall is one smooth surface with open cells.</td>
 </tr>
 <tr>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=plate"><img src="docs/images/plate.webp" alt="A plate with a hole. Its gyroid walls are thicker and coloured yellow beside the hole, where the stress is high"></a><br><b>Sized by stress.</b> Walls follow the stress given at 6,000 points, as from another program.</td>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=pad"><img src="docs/images/pad.webp" alt="An oval pad of struts, thick and yellow in the middle, thin and dark at the edge"></a><br><b>Graded cushion.</b> Struts follow a stiffness map, coloured by radius.</td>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=duct"><img src="docs/images/duct.webp" alt="A curved duct cut open. A wavy wall fills the space between inner and outer skin"></a><br><b>Conformal duct.</b> The gyroid follows both walls, and its cells shrink where the duct narrows.</td>
-</tr>
-<tr>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=bracket"><img src="docs/images/bracket.webp" alt="A bracket cut open along its front: a wavy gyroid fills it around the bore"></a><br><b>Lightweight bracket.</b> A STEP part with a skin and a gyroid core that is denser towards the mounting face.</td>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=exchanger"><img src="docs/images/exchanger.webp" alt="A rounded box with four ports, cut open. A wavy wall fills it, orange on one side and blue on the other"></a><br><b>Heat exchanger.</b> Two fluids on the two sides of one gyroid wall. Plates at the ports close the channels of the other fluid.</td>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=arm"><img src="docs/images/arm.webp" alt="A holder with a wall plate and an eye, filled with a smooth surface and coloured by stress"></a><br><b>Holder for 1,500 N.</b> A smooth cellular filling with cells and walls set by the computed stress.</td>
-</tr>
-<tr>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=ball"><img src="docs/images/ball.webp" alt="A ball of one smooth surface, orange on one side and blue on the other"></a><br><b>Adaptive surface.</b> It divides the ball into two spaces: cells of 6 mm outside, 15 mm in the middle.</td>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=fibres"><img src="docs/images/fibres.webp" alt="A block of thin orange walls that curve around a line in its top"></a><br><b>Curved fibres.</b> Thin walls along free directions, stiff along the arcs and soft across.</td>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=foam"><img src="docs/images/foam.webp" alt="A ball of irregular struts on a round base"></a><br><b>Voronoi ball.</b> Random foam, blended into a solid base.</td>
-</tr>
-<tr>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=foot"><img src="docs/images/foot.webp" alt="A round foot: between two dark plates, a foam of steep grey struts and a few level orange ones"></a><br><b>Machine foot.</b> Every strut stands within 45 degrees of upright (grey) or is a level bridge (orange). It needs no supports by the geometry check; it has not been printed.</td>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=armadillo"><img src="docs/images/armadillo.webp" alt="A standing armadillo figure made of thin struts"></a><br><b>Stochastic lattice.</b> Struts and a surface net in a scanned figure.</td>
 <td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=brace"><img src="docs/images/brace.webp" alt="A tapering sleeve of diamond-shaped cells with a slit"></a><br><b>Forearm brace.</b> A contour lattice around an arm, with a slit to put it on.</td>
-</tr>
-<tr>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=socket"><img src="docs/images/socket.webp" alt="A socket for a lower leg with round openings that shrink towards rim and base"></a><br><b>Prosthetic socket.</b> Openings follow the surface and close where the load is.</td>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=cushion"><img src="docs/images/cushion.webp" alt="A socket cut open: an orange net lines the inside of the grey shell"></a><br><b>Cushioned socket.</b> Upright struts between a fine net on the skin side and the shell.</td>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=cover"><img src="docs/images/cover.webp" alt="A calf-shaped cover of rounded, irregular cells"></a><br><b>Prosthetic cover.</b> The whole wall is a smooth surface with open cells.</td>
-</tr>
-<tr>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=struts"><img src="docs/images/struts.webp" alt="A calf-shaped cover of thin struts, orange on the inside"></a><br><b>Cover, upright struts.</b> The same shape as a stochastic lattice.</td>
 <td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=knee"><img src="docs/images/knee.webp" alt="A knee sleeve of triangular ribs with an orange spoked hinge at the side and a blue pattern in front"></a><br><b>Knee sleeve.</b> Spoked hinges at the sides, auxetic sheet in front, triangular ribs elsewhere.</td>
 <td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=finger"><img src="docs/images/finger.webp" alt="A finger of three grey shells joined by orange spoked hinges and blue auxetic sheets"></a><br><b>Armoured finger.</b> Plates and the hinges between them, designed as one piece.</td>
+</tr>
+</table>
+
+### Soft robots
+
+<table>
+<tr>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=hand"><img src="docs/images/hand.webp" alt="An open hand of grey foam with orange bands across the fingers and one across the palm"></a><br><b>Soft hand.</b> Zones set the density of one lattice: soft joints (orange), firm bones and back. A slider pulls the lines in the fingers and closes the hand.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=fibres"><img src="docs/images/fibres.webp" alt="A block of thin orange walls that curve around a line in its top"></a><br><b>Curved fibres.</b> Thin walls along free directions, stiff along the arcs and soft across.</td>
+</tr>
+</table>
+
+### Drones, model planes and light parts
+
+<table>
+<tr>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=drone"><img src="docs/images/drone.webp" alt="A quadcopter frame with four arms like bones, coloured by stress"></a><br><b>Drone frame.</b> A frame for 5 inch propellers that the solver found from five flight and crash loads: 97 g in nylon.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=wing"><img src="docs/images/wing.webp" alt="A piece of a wing with a window in its skin: orange triangular ribs inside and two blue sleeves for spars"></a><br><b>Model wing.</b> A skin one line thick on triangular ribs that follow it. A thumb dents it a third as far as a plain skin of the same weight.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=bracket"><img src="docs/images/bracket.webp" alt="A bracket cut open along its front: a wavy gyroid fills it around the bore"></a><br><b>Lightweight bracket.</b> A STEP part with a skin and a gyroid core that is denser towards the mounting face.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=bends"><img src="docs/images/bends.webp" alt="A bent sheet metal bracket covered by an orange lattice"></a><br><b>Stiffened sheet metal.</b> One lattice over five faces, both bends and around the openings.</td>
+</tr>
+</table>
+
+### Vibration and sound
+
+<table>
+<tr>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=damper"><img src="docs/images/damper.webp" alt="Two round plates with four pierced orange balls between them, blue walls inside the balls"></a><br><b>Camera mount.</b> Four soft balls with a computed stiffness keep vibration away from a small camera.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=silencer"><img src="docs/images/silencer.webp" alt="A silencer with part of its case removed: orange diamond-shaped chambers around a pipe, one hole in each"></a><br><b>Fan silencer.</b> Forty-eight chambers around the pipe, each with a hole tuned to the whistle of the fan.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=foot"><img src="docs/images/foot.webp" alt="A round foot: between two grey plates a cylinder of steep grey struts and a few level orange ones"></a><br><b>Machine foot.</b> A foam that prints without supports by the geometry check, closed by a net of struts on its round side.</td>
+</tr>
+</table>
+
+### Surfaces, channels and scans
+
+<table>
+<tr>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=exchanger"><img src="docs/images/exchanger.webp" alt="A rounded box with four ports, cut open. A wavy wall fills it, orange on one side and blue on the other"></a><br><b>Heat exchanger.</b> Two fluids on the two sides of one gyroid wall. Plates at the ports close the channels of the other fluid.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=mouse"><img src="docs/images/mouse.webp" alt="A computer mouse whose top is an orange lattice that follows its curved surface"></a><br><b>Mouse.</b> The top face of a STEP part becomes an open lattice, two layers deep.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=armadillo"><img src="docs/images/armadillo.webp" alt="A standing armadillo figure made of thin struts"></a><br><b>Stochastic lattice.</b> Struts and a surface net in a scanned figure.</td>
 </tr>
 </table>
 
@@ -156,6 +175,7 @@ Questions and faults: [issues](https://github.com/zalo/fieldkit/issues). How to 
 ## Credits
 
 * Lattices of fibres in free directions follow T. Tricard, V. Tavernier, C. Zanni, J. Martínez, P.-A. Hugron, F. Neyret, S. Lefebvre, "Freely orientable microstructures for designing deformable 3D prints", ACM Transactions on Graphics 39(6), 2020, [doi.org/10.1145/3414685.3417790](https://doi.org/10.1145/3414685.3417790). The code is written anew.
+* The soft hand is laid out after Miske, Emery and Lipton, "Viscous Thread Printing (VTP) for Rapid Production of Custom Soft Robotic Bodies", RoboSoft 2025, [paper](https://transformativerobotlab.com/assets/pdf/VTP_robosoft_2025.pdf): zones of different density for joints, bones and back. The code is written anew.
 * Stochastic lattices follow [StochasticLatticeGen](https://github.com/zalo/StochasticLatticeGen).
 * "Spherene" is a trademark of Spherene AG for adaptive minimal surfaces, on which it also holds patents, among them [US 12,427,722 B2](https://patents.google.com/patent/US12427722B2/en). The patent describes a construction from the edges of Voronoi cells; `fk.adaptive_surface` packs soft balls and relaxes the surface around them. Whether a product touches the patent is a question for a patent attorney. This project is not connected to the company.
 * The armadillo is a scan from the [Stanford 3D Scanning Repository](https://graphics.stanford.edu/data/3Dscanrep/), for research use.

@@ -34,6 +34,8 @@ Measured on a Ryzen 9 9950X (32 threads) and, for the browser, one thread of the
 | Air through a gyroid panel, 170 thousand points, steady; swinging | 3,000; 17,000 | |
 | Split a lattice shell in two and check the fit | 3,000 | |
 
+The core uses as many threads as the process may use, also in a container or under `taskset`. `FIELDKIT_THREADS=4` in the environment sets the number by hand.
+
 "Cells" of a mesh counts along the longest side. `tools/speed.py` repeats these measurements. Gears and threads with hundreds of faces take up to 40 s to turn into bricks the first time.
 
 A plain mesh of one million triangles is written in 28 ms and read in 61 ms; lib3mf 2.5 takes 884 and 936 ms on the same machine.

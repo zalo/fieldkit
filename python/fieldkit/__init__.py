@@ -15,7 +15,7 @@ from .graph import (pos, param, function, op, lift, const, vector, Function, Val
                     minimum, maximum, clip, where, mix, dot, cross, norm)
 from .body import Body, body, set_engine
 from .shapes import box, sphere, cylinder, cone, capsule, torus, ellipsoid, plane, slab, circle, rectangle, polygon, ngon
-from .lattice import tpms, gyroid, schwarz, diamond, strut_lattice, honeycomb, auxetic, auxetic_ratio, pivot, cylindrical, spherical, ramp, noise, colormap, TPMS, FOLDED
+from .lattice import tpms, gyroid, schwarz, diamond, strut_lattice, honeycomb, auxetic, auxetic_ratio, pivot, cylindrical, spherical, ramp, zones, noise, colormap, TPMS, FOLDED
 from .cad import step, cad, mesh, beams, faces, sources
 from .points import field_from_points, field_from_grid
 from .adaptive import adaptive_surface

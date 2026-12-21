@@ -354,7 +354,8 @@ stretch  how much longer the cells are upwards than sideways. More gives steeper
 relax    how even the cells are: 0 purely random, 2 fairly even
 jitter   start from cells in rows (Kelvin cells, whose struts already are level or at 45 degrees) shaken by this share of their size, instead of from random cells: .1 looks regular, .35 random
 ends     "cut": struts end flush with the surface of the body, where they are held from below; "closed": no loose ends, the foam stops at its last whole struts, except for its feet on the plate
-skin     thickness of a closed skin around the foam. All ends grow into it. The body itself then has to be printable, and wide level ceilings rest on the foam.
+skin     "net": struts also lie in the surface, where the walls between the cells meet it, so that the outline of the body stays visible and no strut ends free.
+         Or the thickness of a closed skin around the foam: all ends grow into it, the body itself then has to be printable, and wide level ceilings rest on the foam.
 
 joins    another body, such as a base plate and a lid, that the foam grows into. Where they touch, the ends are held and stay
 ```
@@ -518,7 +519,7 @@ A periodic minimal surface: gyroid, schwarz, diamond, iwp, neovius, frd, lidinoi
 ```text
 cell       size of the repeating cell: a number, (x, y, z), a field for grading, or a cell map that follows CAD faces (cells_on, cells_between)
 thickness  wall thickness (number or field)
-density    instead of thickness: the filled fraction, 0..1
+density    instead of thickness: the filled fraction, 0..1; a number, or a field such as fk.zones(...)
 solid      instead of a wall: fill one side of the surface, moved outwards by this distance (0 gives two equal halves)
 space      a mapping of positions such as fk.cylindrical(24, 10)
 ```
@@ -643,6 +644,20 @@ fk.ramp(field, start, end, low=0.0, high=1.0, smooth=False)
 ```
 
 `low` where the field is below start, `high` above end, and a straight or smooth transition between. field may be a body (its distance).
+
+### `zones`
+
+```text
+fk.zones(parts, other=0.0, blend=0.0)
+```
+
+A value for each region of a part, such as the density of a lattice, a wall thickness, a cell size or a colour.
+
+```text
+parts   list of (body, value). Where bodies overlap, the first one decides, as in fk.study(part, [(body, material), ...])
+other   value outside all of them
+blend   width of the change across the border of a body, in mm: 0 is a step
+```
 
 ### `noise`
 
