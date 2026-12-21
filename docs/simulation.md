@@ -27,7 +27,8 @@ print(fk.effective(fk.gyroid(8, 1), 8, "AlSi10Mg"))      # stiffness of the latt
 * The solver works on a grid straight from the field, so lattices need no mesh. Boundary cells are cut exactly where the surface runs.
 * `fix`, `spring`, `load`, and `hold` and `cool` of a heat study say where with a side (`"-z"`, `"bottom"`), a body that encloses the surface, build123d faces, `(part, face numbers)` or a function of points. Loads are `force`, `pressure`, `moment`, `gravity`, `spin` and `heat`.
 * Units are mm, N, MPa, g/cm³, W and K. `fk.MATERIALS` holds typical values; for a real part, use `fk.Material(...)` with those of your supplier and process.
-* Beams, rings, plates with holes and heated bars agree with their textbook solutions to about 1 %. By default the study is repeated with coarser cells, and the text says when a value still changes. Walls should be at least as thick as a cell. A million cells take about 25 s, so start with a coarse `h`.
+* Beams, rings, plates with holes and heated bars agree with their textbook solutions to about 1 %. By default the study is repeated with coarser cells, and the text says when a value still changes. Walls should be at least as thick as a cell. Start with a coarse `h`.
+* **On a graphics card.** `pip install "fieldkit[gpu]"` adds one package, `wgpu`, and studies and optimisations then use the card by themselves where that saves time: a separate card or an Apple chip, from about 150,000 cells, or 30,000 once it is running. `fk.graphics()` names the card, `fk.use_gpu(False)` turns it off, `fk.use_gpu(True)` insists on it, and `result.info["solver"]` says what was used. The card computes in single precision; every result is then checked in double precision by the processor, which takes over when the check fails, the card gives up or the grid does not fit. Heat and `effective` stay on the processor.
 * Compared with CalculiX on ten-node tetrahedra, the largest deflection of a beam, a tee and a bracket differs by about 1 % or less. Lattices need finer cells: with three through a strut an octet lattice came out 9 % too stiff, with six 2 %.
 * `result.reactions` are the forces of the supports on the part. Their sum always balances the loads; how several supports share them is as accurate as the rest.
 * A support chosen by a function of points ends where the triangles of the surface end, about half a cell from the line you meant. For small supports use a CAD face or a body.
@@ -129,7 +130,7 @@ print(fk.permeability(fk.gyroid(10, 1), 10, n=32))                     # mm2, fo
 
 Tubes that lead straight through need between a third and a sixth of the pressure of a gyroid. Triangular ones are also at least twice as stiff in bending as a gyroid. On any body, `fk.ribs(body, cell, width, height=wall, side="in", kind="triangles")` makes such a wall, and `fk.openings` a softer one with round holes.
 
-![A block in the shape of a cross is taken away until only the slender frame of a quadcopter is left](images/shaped.webp)
+![A block in the shape of a cross is taken away until only the slender frame of a quadcopter is left](images/shaped.webp) ![A solid block is taken away until only the slender frame of a bicycle is left](images/carved.webp)
 
 ## Shapes found by the solver
 
@@ -144,7 +145,9 @@ graded = fk.grade(space, lambda wall: fk.gyroid(8, wall), cell=8, sizes=(.6, 3),
 print(graded, graded.check(h=.8))
 ```
 
-* `topology(space, keep=, avoid=)` finds the stiffest shape with a given amount of material. `extrude="z"` gives one cross-section, `member` a least thickness, and `.case()` starts another load case.
+* `topology(space, keep=, avoid=)` finds the stiffest shape with a given amount of material. `extrude="z"` gives one cross-section, `member` a least thickness, and `.case()` starts another load case. `mass=` gives the amount in grams instead of `volume=`.
+* **Thin struts in a large space.** Give several cell sizes, `h=(5, 3)`: each search looks only around the shape before it. Below 8 % of the space the search is `gradual`: it begins with far more material and takes it away step by step, because the quick way loses long struts. `start=` goes on from an earlier result or from a file.
+* **Hollow.** `shape.hollow(1.2, stress=70)` turns the bars into tubes with walls of 1.2 mm, thicker inwards where any load case has more than 70 MPa, and drills drain holes into every hollow space where the stress is low. For the same weight, hollow bars are much stiffer and buckle later than solid ones, so search with two or three times the weight you want.
 * `printed="+z"` makes a shape that needs next to no supports: layers grow in that direction, and surfaces lean out from upright by no more than about `angle` (45 degrees; 25 to 65 are possible). Loaded regions and those in `keep` stay as they are; if they hang in the air, material grows below them. On a cantilever of 80 x 20 x 40 mm the surface that leans out by more than 50 degrees fell from 701 to 71 mm² with 45 degrees and to 31 mm² with 35. The first cost 4 % in deflection, the second 17 %. Small overhangs remain where bars meet: look at `fk.printable(shape.body)`.
 * `grade` sizes a lattice by load. On a cantilever of 40 % density it was 31 % stiffer than one wall thickness of the same weight.
 * Both minimise the work of the loads, not the highest stress. Read `check()` before you trust a part, and round inner corners that carry load.

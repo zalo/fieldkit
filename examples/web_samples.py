@@ -83,6 +83,11 @@ def drone(h=2.2, volume=.335, angle=40, member=5, parts=False):
     high = max(q.p99 for q in rs); block = space - gone; rest = block & fk.plane("x", -98 + 1.96 * fk.param("block", 0, min=0, max=100, unit="%")); b = (r.body | rest).color(fk.where(r.body.field < .05, fk.stress_colour(stress / high), GREY)).named("Quadcopter frame shaped by its loads"); return (b, t, r, rs) if parts else b
 
 
+def bike():
+    """The frame of a road bicycle, found by the solver from a solid block of 90 x 65 x 16 cm. Given were the mounts for fork, cranks, seat post and rear axle, the room that wheels, cranks, chain, legs and rider need, and four loads: a rider standing on one pedal with 1100 N, 1200 N on the saddle, 600 N from the front against the front wheel, and a sideways push at that wheel. The slider brings the block back. The members are hollow with walls from 1.3 mm; cut the frame open to see them. It weighs 2.1 kg in printed aluminium. Colour: the highest stress of the four loads, red at 100 MPa and more. In a few corners it reaches about 170 on the finest cells; the metal is listed with 230. Under all four loads it bends less than a frame of round tubes of nearly the same weight (2.0 kg, 58 mm down tube): by 17 % when a rider stands on the pedal, by 37 % when pushed sideways. Calculated only: no fatigue, no joints, no brake mounts or cable guides. Not built and not tested. Do not ride it."""
+    return fk.load(ROOT / "examples/assets/bike.3mf").bodies[0]   # examples/bike.py made it; that takes a graphics card and some minutes
+
+
 def wing():
     """A piece of a model plane's wing, 150 mm long: a skin of a single line (0.45 mm), and under it a grid of triangular ribs (orange) that follows the profile around its nose. Blue: sleeves for a carbon tube as spar and for a thin rod against twisting. It prints standing on its root without supports, because the ribs climb inwards by as much as they stick out. Where a thumb presses with 10 N between the spars, this skin gives way a third as far as a plain one of the same weight, 56 g in PLA; against bending of the whole wing the ribs do not help. "open" shows the inside: set it to 0 before you print. Computed only: nobody has printed or flown it yet."""
     import math
@@ -248,8 +253,8 @@ def finger(parts=False):
     body = body | (ridge & ~fk.plane("x", 2)); w, p = wheels[0] | wheels[1], patches[0] | patches[1]; b = body.color(fk.where(w.field < 0, FOLLOWS, fk.where(p.field < 0, STRAIGHT, GREY))).named("Finger of an armoured glove"); return (b, [(at, (fk.cylinder(R, 60).rotate(90, "x").move(at, 0, .5) & ~fk.slab("y", -5, 5)) | q) for (at, R), q in zip(joints, patches)]) if parts else b
 
 
-PA, TPU = "Nylon PA12", "TPU 95A"; MESH = dict(insole=(.5, .08), hand=(.4, .1), socket=(None, .08))   # mm: cells and accuracy of the mesh in the file, where the usual ones miss thin walls or need many triangles
-SAMPLES = {insole: "TPU 85A", socket: PA, cover: PA, brace: PA, knee: TPU, finger: TPU, hand: "TPU 85A", fibres: TPU, drone: PA, wing: "PLA", bracket: "AlSi10Mg", bends: "AlSi10Mg", damper: "TPU 85A", silencer: "PLA", foot: TPU, exchanger: "AlSi10Mg", mouse: PA, armadillo: PA, head: TPU}   # and what they are made of, in the order of the menu
+PA, TPU = "Nylon PA12", "TPU 95A"; MESH = dict(insole=(.5, .08), bike=(1., .15), hand=(.4, .1), socket=(None, .08))   # mm: cells and accuracy of the mesh in the file, where the usual ones miss thin walls or need many triangles
+SAMPLES = {insole: "TPU 85A", socket: PA, cover: PA, brace: PA, knee: TPU, finger: TPU, hand: "TPU 85A", fibres: TPU, drone: PA, bike: "AlSi10Mg", wing: "PLA", bracket: "AlSi10Mg", bends: "AlSi10Mg", damper: "TPU 85A", silencer: "PLA", foot: TPU, exchanger: "AlSi10Mg", mouse: PA, armadillo: PA, head: TPU}   # and what they are made of, in the order of the menu
 if __name__ == "__main__":
     for f, material in SAMPLES.items():
         if only and f.__name__ not in only: continue

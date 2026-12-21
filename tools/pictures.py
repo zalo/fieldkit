@@ -63,12 +63,13 @@ TILE = (560, 420)
 STILLS = {   # name: (design, options)
     n: (n, dict(size=TILE) | o) for n, o in dict(
         insole=dict(at=(-62, 48)), socket=dict(at=(-60, 24)), cover=dict(at=(-50, 12)), brace=dict(at=(-52, 26)), knee=dict(at=(-60, 14)), finger=dict(at=(-50, 22)), hand=dict(at=(-72, 18)), fibres=dict(at=(-55, 28)),
-        drone=dict(at=(-58, 32), fit=dict(block=100)), wing=dict(at=(-76, 20)), bracket=dict(at=(-62, 22), cut=("y", .07)), bends=dict(at=(-55, 30)), damper=dict(at=(-52, 20), set=dict(open=0)), silencer=dict(at=(-72, 24), set=dict(open=170)), foot=dict(at=(-55, 16)), exchanger=dict(at=(-55, 28), cut=("y", .5)), mouse=dict(at=(-50, 34)), armadillo=dict(at=(-70, 12)),
+        drone=dict(at=(-58, 32), fit=dict(block=100)), bike=dict(at=(-62, 14)), wing=dict(at=(-76, 20)), bracket=dict(at=(-62, 22), cut=("y", .07)), bends=dict(at=(-55, 30)), damper=dict(at=(-52, 20), set=dict(open=0)), silencer=dict(at=(-72, 24), set=dict(open=170)), foot=dict(at=(-55, 16)), exchanger=dict(at=(-55, 28), cut=("y", .5)), mouse=dict(at=(-50, 34)), armadillo=dict(at=(-70, 12)),
     ).items()
 } | {"contour": (contour, dict(size=TILE, at=(-62, 34))), "cooler": (cooler, dict(size=(720, 420), at=(-62, 26), cut=("y", .5))), "social": ("bends", dict(size=(1280, 640), at=(-55, 26), margin=.08, ground=(20, 23, 26)))}   # social: for links to the site, and Settings > Social preview on GitHub
 MOVING = {   # name: (design, seconds, options of the picture at time t)
     "turntable": ("bends", 5., lambda t: dict(size=(720, 390), at=(-55 + 360 * t, 26))),
     "shaped": ("drone", 5., lambda t: dict(size=TILE, at=(-58, 32), set=dict(block=hold(t, 100, 0)), fit=dict(block=100))),   # the same view as the still picture `drone`
+    "carved": ("bike", 5., lambda t: dict(size=TILE, at=(-62, 14), set=dict(block=hold(t, 100, 0)), fit=dict(block=100))),
     "grip": ("hand", 4., lambda t: dict(size=TILE, at=(-58, 16), set=dict(pull=hold(t, 0, 12)), fit=dict(pull=0))),
     "cells": ("bracket", 4., lambda t: dict(size=TILE, at=(-62, 22), cut=("y", .07), set=dict(cell=swing(t, 20, 8)))),
     "section": ("exchanger", 5., lambda t: dict(size=TILE, at=(-55, 28), cut=("y", hold(t, 0, .8)))),
