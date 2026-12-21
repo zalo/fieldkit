@@ -41,6 +41,24 @@ assert foam.check.ok
 * The two do not see the same things: struts alone miss closed ceilings and level struts that run close beside each other. Run `how="layers"` on the finished part before you print it.
 * [This page](printing.md) has the rules behind this, with sources, and a table of which lattice prints in which direction and up to which cell size. It is all geometry: nothing in it has been printed yet.
 
+### Tree supports (beta)
+
+```python
+import fieldkit as fk
+
+part = fk.box(40, 20, 6).move(0, 0, 27) | fk.box(8, 20, 30).move(-16, 0, 15)
+trees = fk.supports(part, wall=.45); print(trees)           # hollow, with a wall of one line; without wall= they are solid
+print(trees.check())                                        # what would still not print
+fk.save("part.3mf", part, trees.body)
+```
+
+* Branches start in small pads under everything that leans further than `angle`, run around the part, and merge on the way down. The part can be CAD, a mesh or a lattice, because only its distance is asked for.
+* `wall` makes the supports hollow. It can be a parameter. They are open at the plate, and closed by a `roof` under the part. Twigs thinner than two walls stay solid. Leave `h` out when you save: thin walls need small cells, and `supports` has chosen them.
+* `gap` lies between supports and part: about one layer. `pad=0` leaves the pads out, which is easier to remove but holds less. `plate=True` drops trees that would stand on the part or be locked in inside it; what they held then hangs free. `within=` limits supports to a region.
+* The part prints along +z and stands on its lowest point, so turn it before. The branches are laid out for the present values of the parameters: call `supports` again after a change.
+* In the slicer the supports are an object of their own; switch the supports of the slicer off. For filament, take solid ones and print them with one wall and no filling: the slicer then makes them hollow itself, with less material (23 g against 32 g with `wall=.45` in one test). `wall` is for resin and powder, and for files that must hold the final shape.
+* This is a beta feature: names and defaults may change, and nothing was printed yet. Slicers also give their own supports slower first layers, special contact layers and other speeds, which these do not have. For plain filament prints they are the safer choice.
+
 ## Export for CAD programs and machines
 
 ```python

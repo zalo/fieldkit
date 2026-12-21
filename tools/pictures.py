@@ -63,7 +63,7 @@ TILE = (560, 420)
 STILLS = {   # name: (design, options)
     n: (n, dict(size=TILE) | o) for n, o in dict(
         insole=dict(at=(-62, 48)), socket=dict(at=(-60, 24)), cover=dict(at=(-50, 12)), brace=dict(at=(-52, 26)), knee=dict(at=(-60, 14)), finger=dict(at=(-50, 22)), hand=dict(at=(-72, 18)), fibres=dict(at=(-55, 28)),
-        drone=dict(at=(-58, 32), fit=dict(block=100)), bike=dict(at=(-62, 14)), wing=dict(at=(-76, 20)), bracket=dict(at=(-62, 22), cut=("y", .07)), bends=dict(at=(-55, 30)), damper=dict(at=(-52, 20), set=dict(open=0)), silencer=dict(at=(-72, 24), set=dict(open=170)), foot=dict(at=(-55, 16)), exchanger=dict(at=(-55, 28), cut=("y", .5)), mouse=dict(at=(-50, 34)), armadillo=dict(at=(-70, 12)),
+        drone=dict(at=(-58, 32), fit=dict(block=100)), bike=dict(at=(-62, 14)), saddle=dict(at=(-52, 34)), wing=dict(at=(-76, 20)), bracket=dict(at=(-62, 22), cut=("y", .07)), bends=dict(at=(-55, 30)), damper=dict(at=(-52, 20), set=dict(open=0)), silencer=dict(at=(-72, 24), set=dict(open=170)), foot=dict(at=(-55, 16)), exchanger=dict(at=(-55, 28), cut=("y", .5)), mouse=dict(at=(-50, 34)), armadillo=dict(at=(-70, 12)),
     ).items()
 } | {"contour": (contour, dict(size=TILE, at=(-62, 34))), "cooler": (cooler, dict(size=(720, 420), at=(-62, 26), cut=("y", .5))), "social": ("bends", dict(size=(1280, 640), at=(-55, 26), margin=.08, ground=(20, 23, 26)))}   # social: for links to the site, and Settings > Social preview on GitHub
 MOVING = {   # name: (design, seconds, options of the picture at time t)
@@ -109,7 +109,7 @@ try {
   const L = a.limits, dev = await a.requestDevice({ requiredFeatures: a.features.has('timestamp-query') ? ['timestamp-query'] : [], requiredLimits: Object.fromEntries(['maxBufferSize', 'maxStorageBufferBindingSize', 'maxStorageBuffersPerShaderStage', 'maxComputeWorkgroupStorageSize', 'maxComputeInvocationsPerWorkgroup'].map(k => [k, L[k]])) }); dev.addEventListener('uncapturederror', e => post('/error', e.error.message))
   const srgb = new Uint8Array(4097).map((_, i) => { const x = i / 4096; return Math.round(255 * (x <= .0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - .055)) }), F16 = new Float32Array(65536).map((_, h) => { const e = h >> 10 & 31, m = h & 1023; return (h & 32768 ? -1 : 1) * (e ? e === 31 ? 0 : 2 ** (e - 15) * (1 + m / 1024) : 2 ** -14 * m / 1024) })
   for (const job of await (await fetch('/jobs')).json()) {
-    const D = fk.load(await (await fetch(`/design/${job.name}`)).arrayBuffer()), all = D.bodies.length === 1 ? D.bodies[0] : D.bodies.reduce((x, y) => x.union(y)), spans = Object.fromEntries(Object.entries(D.params).map(([k, p]) => [k, [p.min ?? p.value, p.max ?? p.value]])), { width: W, height: H } = job
+    const D = fk.load(await (await fetch(`/design/${job.name}`)).arrayBuffer()), all = [...D.bodies, ...D.fittings].reduce((x, y) => x.union(y)), spans = Object.fromEntries(Object.entries(D.params).map(([k, p]) => [k, [p.min ?? p.value, p.max ?? p.value]])), { width: W, height: H } = job
     D.set(job.frames[0].set); let d = all.view(spans, true); const names = all.tape().info.params.map(p => p.name), view = await FieldView.create(dev, d.shape); view.setDomain(d.lo, d.hi, d.reach); view.resize(W, H); await view.ready
     const row = Math.ceil(W * 8 / 256) * 256, read = dev.createBuffer({ size: row * H, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }); let last = job.frames[0].set
     for (let i = 0; i < job.frames.length; i++) {
@@ -176,7 +176,7 @@ def main():
         def plan(n):
             d, moving, what = todo[n]; b = d() if callable(d) else None; f = DESIGNS / f"{d}.3mf" if b is None else Path(tmp) / f"{n}.3mf"
             if b is not None: b.save(f)
-            else: D = fk.load(f); b = D[0] if len(D.bodies) == 1 else sum(D.bodies)
+            else: D = fk.load(f); s = D.bodies + D.fittings; b = s[0] if len(s) == 1 else sum(s[1:], s[0])
             return n, f, frames(d if isinstance(d, str) else n, b, moving, what) | {"samples": a.samples}
         plans = list(map(plan, todo)); work = {"jobs": {n: j for n, _, j in plans}, "files": {n: f for n, f, _ in plans}, "frames": {n: {} for n in todo}, "error": None, "end": threading.Event()}
         def finish(n):

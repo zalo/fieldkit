@@ -28,7 +28,7 @@ dense_at_skin = fk.gyroid(grip, fk.ramp(grip.depth, 0, 2, 1., .4))
 ```
 
 * To see it, open the viewer with `design.html?sample=mouse` (an imported STEP part with an open top) or `?sample=bends` (one lattice over five faces). Both are in `examples/web_samples.py`.
-* `cells_on(face, cell, layers, depth=, side="in"/"out", count=(u, v))` grows cells from one face. `cells_between(first, second, cell, layers)` fills the space between two faces and turns, flips or shifts the second one so that opposite points match.
+* `cells_on(face, cell, layers, depth=, side="in"/"out", count=(u, v))` grows cells from one face. `cells_between(first, second, cell, layers)` fills the space between two faces and turns, flips or shifts the second one so that opposite points match. The coordinates `cells.uvw` count cells and `cells.size` is their size at each point, so openings and borders can follow the rows, and struts can get thinner where the cells get smaller: see [examples/saddle.py](../examples/saddle.py).
 * A face is a build123d face, or `(part, number)` for a face of an imported part.
 * The number of cells is whole, so a pattern closes around a cylinder or a duct without a seam. Cells keep an even length along the face even where the CAD surface is parametrised unevenly.
 * The result is cut to the cells. When the lattice is intersected with the part anyway, `cells.unclipped()` saves that step.
@@ -47,6 +47,62 @@ grid = part | fk.strut_lattice("cubic", cells.unclipped(), fk.param("strut", .6,
 ```
 
 * The faces are rolled out flat with as little stretch as possible. Straight borders and sharp edges move onto the nearest row of cells, and a closed ring gets a whole number of cells. `along=(x, y, z)` sets the direction of the rows. Bent sheet and pipes with fillets stay below a stretch of about 1.5; five faces of a cube reach 1.9, and you are told.
+
+## Every lattice in four modes
+
+`make_lattice(kind, cell, size, mode)` makes 26 kinds of lattice in one way. (`fk.lattice` is the module.)
+
+```python
+import fieldkit as fk
+
+ball = fk.sphere(15)
+sheet = fk.make_lattice("gyroid", 10, .8, "thin") & ball                       # the usual sheet, 0.8 mm thick
+rods = fk.make_lattice("octet", 10, fk.param("d", 1.2, min=.6, max=2)) & ball  # struts 1.2 mm in diameter
+pipes = fk.make_lattice("bcc", 10, 2, "thin", wall=.5) & ball                  # the same struts, hollow
+rooms = fk.make_lattice("gyroid", 10, .8, "twin") & ball                       # the two spaces beside the sheet
+light = fk.make_lattice("kelvin", 10, density=.15) & ball                      # the diameter that fills 15 %
+for kind, k in fk.LATTICES.items(): print(kind, k.family, k.usual, k.what)
+```
+
+| Mode | Material |
+|---|---|
+| `solid` | one side of the surface: the struts, walls or balls, or one of the two channels of a minimal surface |
+| `inverse` | the other side: exactly what `solid` leaves empty |
+| `thin` | a wall centred on the surface, half of it on each side |
+| `twin` | exactly what `thin` leaves empty: the separate spaces on both sides of that wall |
+
+The surface, and what `size` means, depend on the family:
+
+| Family | The surface is | `size` | Usual mode |
+|---|---|---|---|
+| minimal surfaces | the surface itself, where the formula is 0 | thickness of the wall in `thin` and `twin`; none in `solid` and `inverse` | `thin` |
+| noise | the zero level of the noise | as above | `solid` |
+| struts | the skin of the round struts | diameter | `solid` |
+| balls | the skin of the balls | diameter | `solid` |
+| honeycombs, foams | the two faces of every wall | thickness of the walls | `solid` |
+
+| Kind | Shape |
+|---|---|
+| `gyroid`, `schwarz`, `diamond`, `lidinoid`, `split_p`, `neovius`, `iwp` | minimal surfaces, with the [formulas nTop lists](https://docs.ntop.com/help-articles/knowledge-base/lattices/what-equations-are-used-to-create-the-tpms-types) (I-WP: the common formula). `solid` fills about half; 38 % for the lidinoid and 47 % for I-WP |
+| `spinoidal` | zero level of 36 waves of one length in random directions, after [Kumar et al. 2020](https://doi.org/10.1038/s41524-020-0341-6). `cell` is the length of the waves. It repeats after 6 cells; `seed` gives another one |
+| `cubic`, `bcc`, `fcc` | edges of the cube; corners to its middle; corners to the middles of its faces |
+| `octet` | `fcc` and the octahedron between the middles of the faces |
+| `kelvin`, `truncated_octahedral` | **the same network**: edges of truncated octahedra that fill space |
+| `truncated_cubic` | edges of cubes with cut corners, stacked face to face, all sides equally long |
+| `fluorite` | bonds of CaF2: the middles of the eight small cubes to the corners and face middles around them |
+| `isotruss` | `bcc` and `cubic_double` together: every node is linked to its 8 nearest and its 6 next neighbours |
+| `reentrant` | columns at the corners and in the middle, others half a cell higher between them, and struts that lean back from end to end. Gets wider when pulled along z (Poisson's ratio about -0.5 for struts of a tenth of the cell) |
+| `cubic_double` | two `cubic` networks half a cell apart. They do not touch: two pieces, unless a skin holds them |
+| `cubic_sphere` | a ball in every cell, by default 1.1 cells wide, so that neighbours merge. Balls smaller than the cell are loose. `inverse` is a foam with round pores, open up to 1.41 cells |
+| `hexagonal_honeycomb`, `square_honeycomb`, `triangular_honeycomb` | tubes along z. `cell` is the distance between opposite walls, and the side of a triangle |
+| `square_reinforced_honeycomb` | square tubes with both diagonals |
+| `cubic_foam`, `bcc_foam` | closed chambers between flat walls: boxes, from the three planes of the cube's faces; tetrahedra, from the six planes through its opposite edges |
+
+* **Names.** `cubic`, `fluorite`, `truncated_cubic`, `isotruss`, `reentrant` and the two foams follow the pictures in [nTop's list of cells](https://docs.ntop.com/help-articles/knowledge-base/lattices/what-types-of-graph-lattices-are-available). nTop draws another network under "Truncated Octahedron", with struts to the corners of the cell; truncated octahedra themselves give the [Kelvin network](https://en.wikipedia.org/wiki/Bitruncated_cubic_honeycomb), so that is what you get here. No accepted definition was found for `cubic_sphere`, `cubic_double` and `square_reinforced_honeycomb`: those are our reading of the names. `diamond` is the surface; struts along a diamond lattice are `strut_lattice("diamond")`.
+* **What falls apart.** `thin` of a honeycomb or foam lines every tube or chamber with its own wall, and these do not touch each other. The same holds for `inverse`. Foams are closed, so powder or resin stays inside.
+* **Sizes.** Struts and flat walls have the size you ask for. Walls of minimal surfaces are within 1 % (gyroid, Schwarz P, diamond, Split P, I-WP, spinoidal) or 2 % (lidinoid) of it in the median at 8 % of the cell. `neovius` is 5 % too thick there and 24 % at 16 %. Nine places out of ten are within 9 % (lidinoid 16 %, `neovius` 25 %). The lidinoid closes parts of its spaces from a wall of about a tenth of the cell.
+* **`density`** instead of a size is the share of space that is filled, in every mode, within about 0.01. For a wall that varies with `density`, take a minimal surface in `thin` or `twin`. With a cell map or a field as `cell` it holds on average only, for cells of the right proportions.
+* **`cell`** takes a number, `(x, y, z)`, a parameter, a field or a cell map, and `size` and `wall` numbers, parameters or fields. A stretched cell or a cell map holds two rows of a hexagonal or triangular honeycomb: make it 1.73 times as long the second way for regular tubes. Lattices from a cell map are cut to its space in all modes. Around an axis (`space=cylindrical(24, 10)`) `spinoidal` needs a multiple of 6 cells; on a closed cell map it fits itself in.
 
 ## Surfaces and patterns without a repeating cell
 

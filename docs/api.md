@@ -5,10 +5,12 @@ fieldkit 0.1.0. Written by `tools/api_docs.py` from the docstrings: do not edit 
 * [Bodies](#bodies)
 * [Loose pieces and thin necks](#loose-pieces-and-thin-necks)
 * [Checks for printing without supports](#checks-for-printing-without-supports)
+* [Tree supports (beta)](#tree-supports-beta)
 * [Foams that carry themselves](#foams-that-carry-themselves)
 * [Solids and profiles](#solids-and-profiles)
 * [Imported and attached geometry](#imported-and-attached-geometry)
 * [Lattices](#lattices)
+* [Lattices by name](#lattices-by-name)
 * [Cells that follow faces](#cells-that-follow-faces)
 * [Openings and ribs on surfaces](#openings-and-ribs-on-surfaces)
 * [Voronoi lattices](#voronoi-lattices)
@@ -337,6 +339,51 @@ The struts of a lattice as numbers: nodes (n, 3), pairs (m, 2), radius (m, 2) at
 
   The best directions of printing, best first: a list of checks (see `.up`, `.score`). It tries the axes, the diagonals and directions all round.
 
+## Tree supports (beta)
+
+Names and defaults may change. Nothing was printed to confirm them.
+
+### `supports`
+
+```text
+fk.supports(part, angle=45.0, lean=40.0, spacing=3.5, tip=0.4, pad=2.2, gap=0.2, side=0.8, most=4.0, grow=0.035, blend=2.0, wall=None, roof=0.8, plate=False, within=None, pixel=None, h=None)
+```
+
+Tree supports below everything that hangs over, for printing by extrusion of filament. Beta: names and defaults may change; nothing was printed yet.
+
+```text
+angle    how far a surface may lean from upright without support, in degrees
+lean     how far branches may lean, in degrees
+spacing  between the tips, in mm;  tip: radius of a branch at its tip;  pad: radius to which it opens at the part (0: no pads, easier to remove, rougher surface)
+gap      between supports and part, in mm: about one layer;  side: distance that branches keep from the part on their way
+most     largest radius of a branch;  grow: radius added per mm below the tip
+blend    width of the rounding at forks (0: none)
+wall     thickness of the wall of hollow supports, in mm, or a parameter (None: solid). They are open at the plate; what is thinner than two walls stays solid
+roof     thickness of the top of hollow supports below the part, in mm
+plate    True: only trees that reach the plate, nothing that stands on the part or is locked in inside it
+within   a body: support only what lies inside it
+```
+
+pixel, h size of the cells for the search and of the mesh that finds the overhangs, in mm
+
+The part prints along +z and stands on its lowest point; turn it before. Returns fk.Supports with .body. The branches are laid out for the present values of the parameters: call it again after a change.
+
+### `Supports`
+
+Tree supports of a part, made by fk.supports.
+
+```text
+body      the supports, with the gap to the part, as a body of its own
+joined    the same without the gap, for checks together with the part
+tips      points (n, 3) of the part that are held
+feet, stands   number of trees on the plate, and of those that stand on the part
+check()   fk.printable for the part with its supports
+```
+
+* **`.check`** `(**options)`
+
+  What still would not print, see fk.printable. The gap is left out, because the first layer above it is meant to sag onto the supports.
+
 ## Foams that carry themselves
 
 ### `foam`
@@ -559,7 +606,7 @@ fk.strut_lattice(kind='bcc', cell=10.0, radius=0.5, node=None, space=None)
 Round struts along the edges of a repeating cell.
 
 ```text
-kind    cubic, bcc, fcc, octet, octahedron, kelvin, rhombic, bcc_cubic, fcc_bcc, diamond, or your own cell as (points in 0..1, pairs)
+kind    cubic, bcc, fcc, octet, octahedron, kelvin, rhombic, bcc_cubic, fcc_bcc, fluorite, truncated_cubic, cubic_double, isotruss, reentrant, diamond, or your own cell as (points in 0..1, pairs)
 cell    a number, (x, y, z), a field, or a cell map (cells_on, cells_between), which gives straight beams between points of the true surface
 radius  a number or a field;  node: radius of a ball at every joint
 ```
@@ -683,7 +730,36 @@ Blue-green-yellow colours (viridis) for a value in 0..1, for Body.color.
 
 ### `FOLDED`
 
-`cubic`, `bcc`, `fcc`, `octet`, `octahedron`, `kelvin`, `rhombic`, `bcc_cubic`, `fcc_bcc`
+`cubic`, `bcc`, `fcc`, `octet`, `octahedron`, `kelvin`, `rhombic`, `bcc_cubic`, `fcc_bcc`, `fluorite`, `truncated_cubic`, `cubic_double`, `isotruss`
+
+## Lattices by name
+
+26 kinds, each as solid, inverse, thin wall and twin.
+
+### `make_lattice`
+
+```text
+fk.make_lattice(kind='gyroid', cell=10.0, size=None, mode='solid', wall=None, density=None, space=None, seed=0)
+```
+
+A lattice that fills all of space, to be intersected with a part. LATTICES lists the 26 kinds with their family, usual mode and shape.
+
+```text
+cell     size of the repeating cell: a number, (x, y, z), a parameter, a field, or a cell map (cells_on, cells_between)
+size     in mm, a number, parameter or field: diameter of struts and balls, thickness of the walls of honeycombs and foams. Minimal surfaces and noise have no size of their own: for them it is the
+         thickness of the wall in the modes thin and twin, and in solid and inverse it has to be left out
+mode     solid     the struts, walls or balls; for minimal surfaces and noise one side of the surface, half of space
+         inverse   everything else, exactly
+         thin      a wall centred on the surface of the solid: hollow struts, double walls, or the usual sheet of a minimal surface
+         twin      everything but that wall: the spaces on both sides of it
+wall     thickness of the wall in thin and twin; half of it lies on each side of the surface
+density  instead of a size: the fraction of space that is filled, 0..1. In thin and twin it sets the wall, and without a size both together. With a cell map or a field as cell it is met on average only
+space    a mapping of positions such as fk.cylindrical(24, 10);  seed: another noise
+```
+
+### `LATTICES`
+
+`gyroid`, `schwarz`, `diamond`, `lidinoid`, `split_p`, `neovius`, `iwp`, `spinoidal`, `cubic`, `bcc`, `fcc`, `octet`, `kelvin`, `truncated_octahedral`, `truncated_cubic`, `fluorite`, `isotruss`, `reentrant`, `cubic_double`, `cubic_sphere`, `hexagonal_honeycomb`, `square_honeycomb`, `triangular_honeycomb`, `square_reinforced_honeycomb`, `cubic_foam`, `bcc_foam`
 
 ## Cells that follow faces
 
@@ -1425,7 +1501,7 @@ Name of the graphics card that studies can use, or None
 ### `save`
 
 ```text
-fk.save(path, *bodies, h=None, mesh=True, field=True, step=True, title=None, metadata=None, engine=None, level=6, simplify=None, pieces=None)
+fk.save(path, *bodies, h=None, mesh=True, field=True, step=True, title=None, metadata=None, engine=None, level=6, simplify=None, pieces=None, fittings=())
 ```
 
 Write bodies to a 3MF file.
@@ -1437,6 +1513,8 @@ field  include the design (functions, parameters, imported geometry)
 step   include the STEP files of imported parts
 simplify   tolerance in mm for the stored mesh: far fewer triangles where the part is flat. The design itself is not affected.
 pieces     how many separate pieces each body is meant to have (default: 1, or what Body.apart says). A warning tells about others: loose scraps, or parts that nothing holds
+fittings   bodies that show how the design is used, such as the wheels around a frame. They are drawn by fieldkit's viewer, but are not part of the design: slicers do not see
+           them, and they do not count in its size, weight and pieces. They come back as Document.fittings
 ```
 
 Returns the number of bytes; path=None returns the bytes.
@@ -1451,7 +1529,7 @@ Open a 3MF file (path or bytes). Designs, parameters, imported geometry and STEP
 
 ### `Document`
 
-A 3MF file. `bodies` are ready to combine, change and save again; `doc` and `bufs` hold the raw contents.
+A 3MF file. `bodies` are ready to combine, change and save again; `fittings` are shown with them, but not part of the design; `doc` and `bufs` hold the raw contents.
 
 * **`.body`** (property)
 

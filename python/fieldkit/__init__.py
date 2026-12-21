@@ -16,6 +16,7 @@ from .graph import (pos, param, function, op, lift, const, vector, Function, Val
 from .body import Body, body, set_engine
 from .shapes import box, sphere, cylinder, cone, capsule, torus, ellipsoid, plane, slab, circle, rectangle, polygon, ngon
 from .lattice import tpms, gyroid, schwarz, diamond, strut_lattice, honeycomb, auxetic, auxetic_ratio, pivot, cylindrical, spherical, ramp, zones, noise, colormap, TPMS, FOLDED
+from .suite import make_lattice, LATTICES
 from .cad import step, cad, mesh, beams, faces, sources
 from .points import field_from_points, field_from_grid
 from .adaptive import adaptive_surface
@@ -24,6 +25,7 @@ from .sweep import sweep
 from .stochastic import voronoi
 from .foam import foam
 from .printing import printable, orient, struts, Struts
+from .supports import supports, Supports
 from .phasor import oriented_cells, fibres
 from .conform import CellMap, cells_on, cells_between
 from .file import save, load, Document

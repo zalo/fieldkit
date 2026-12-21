@@ -11,8 +11,8 @@ import fieldkit as fk   # noqa: E402
 
 GROUPS = [   # module, heading, sentence
     ("body", "Bodies", "Every solid is a `Body`. The operators `|`, `&`, `-`, `~` combine bodies, and `body(points)` gives distances, negative inside."),
-    ("connect", "Loose pieces and thin necks", ""), ("printing", "Checks for printing without supports", "These judge the geometry. Nothing was printed to confirm them."), ("foam", "Foams that carry themselves", ""),
-    ("shapes", "Solids and profiles", ""), ("cad", "Imported and attached geometry", ""), ("lattice", "Lattices", ""), ("conform", "Cells that follow faces", ""), ("pattern", "Openings and ribs on surfaces", ""),
+    ("connect", "Loose pieces and thin necks", ""), ("printing", "Checks for printing without supports", "These judge the geometry. Nothing was printed to confirm them."), ("supports", "Tree supports (beta)", "Names and defaults may change. Nothing was printed to confirm them."), ("foam", "Foams that carry themselves", ""),
+    ("shapes", "Solids and profiles", ""), ("cad", "Imported and attached geometry", ""), ("lattice", "Lattices", ""), ("suite", "Lattices by name", "26 kinds, each as solid, inverse, thin wall and twin."), ("conform", "Cells that follow faces", ""), ("pattern", "Openings and ribs on surfaces", ""),
     ("stochastic", "Voronoi lattices", ""), ("adaptive", "Adaptive minimal surfaces", ""), ("phasor", "Cells and fibres along free directions", ""), ("sweep", "Sweeps", ""), ("points", "Fields from data", ""),
     ("joints", "Prints in several parts and moving parts", ""), ("study", "Stress, heat and stiffness", ""), ("tets", "Meshes for other FEA programs", ""), ("fluids", "Flow", ""), ("optimize", "Shapes found by the solver", ""), ("hollow", "Hollow shapes", ""), ("gpu", "Solving on a graphics card", ""), ("file", "Files", ""), ("mesh", "Meshes", ""),
     ("slices", "Slices", ""), ("graph", "The graph", "Values, functions and nodes. Most designs need only `param`, `where` and arithmetic on `pos`."), ("native", "Errors", ""),

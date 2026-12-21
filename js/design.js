@@ -157,17 +157,17 @@ const loose = (b, m, warn) => { const s = warn && notice(b, m); if (s) warn(s); 
 /** Format of the fk: metadata, the same number as `format` in python/fieldkit/_version.py. */
 const FORMAT = 1
 
-/** 3MF bytes. warn: called with a text when a body is in more pieces than announced with apart(). h: cell size of the stored mesh, smaller where thin walls need it; meshes: ready ones instead, one per body (the mesh of an opened file is used again while nothing has changed); tell: see printMesh; mesh, field, step: what to include (see the Python function of the same name). */
-export function save(bodies, { h, meshes, tell, warn = s => console.warn(s), mesh = true, field = true, step = true, title, level = 6 } = {}) {
-  bodies = [bodies].flat().map(body); if (!bodies.length) throw new RangeError('nothing to save'); if (!mesh && !field) throw new RangeError('choose mesh, field or both')
+/** 3MF bytes. warn: called with a text when a body is in more pieces than announced with apart(). h: cell size of the stored mesh, smaller where thin walls need it; meshes: ready ones instead, one per body (the mesh of an opened file is used again while nothing has changed); tell: see printMesh; mesh, field, step: what to include; fittings: bodies that are shown with the design without being part of it (see the Python function of the same name). */
+export function save(bodies, { h, meshes, tell, warn = s => console.warn(s), mesh = true, field = true, step = true, title, fittings = [], level = 6 } = {}) {
+  bodies = [bodies].flat().map(body); fittings = [fittings].flat().map(body); if (!bodies.length) throw new RangeError('nothing to save'); if (!mesh && !field) throw new RangeError('choose mesh, field or both'); if (fittings.length && !field) throw new RangeError('fittings are stored as fields; leave field on')
   const doc = { models: [], parts: [], rels: [{ source: '/', id: 'rel0', type: MODEL, target: ROOT }], types: { defaults: TYPES, overrides: {} } }, head = [{ name: 'Application', value: 'fieldkit' }, { name: 'fk:format', value: String(FORMAT) }, ...(title ? [{ name: 'Title', value: title }] : [])], own = []; let bufs = [], fm
   if (field) {
-    const vals = {}; for (const b of bodies) for (const [k, p] of Object.entries(b.params)) if ((vals[k] ??= p.value) !== p.value) throw new RangeError(`two bodies use different values for the parameter ${k}`)
+    const vals = {}; for (const b of [...bodies, ...fittings]) for (const [k, p] of Object.entries(b.params)) if ((vals[k] ??= p.value) !== p.value) throw new RangeError(`two bodies use different values for the parameter ${k}`)
     const B = new Builder(vals), from = mesh ? FIELDS : ROOT, steps = {}
-    bodies.forEach((b, k) => {
-      const [lo, hi] = b.box(), pad = .02 * size([lo, hi]), name = b.name ?? `body ${k + 1}`   /* box and not extent: thin struts fall through its coarse mesh, and other programs cut the shape off at this box */, ps = Object.entries(b.props), f = B.fid(new Fn(name, [['pos', V]], { distance: b.field, ...(b.colour && { color: b.colour }), ...Object.fromEntries(ps.map(([, v], i) => [`property_${i}`, v])) })), ls = { functionid: f, channel: 'distance', minfeaturesize: 0, meshbboxonly: true }
+    ;[...bodies, ...fittings].forEach((b, k) => {
+      const [lo, hi] = b.box(), pad = .02 * size([lo, hi]), fit = k >= bodies.length, name = b.name ?? (fit ? `fitting ${k + 1 - bodies.length}` : `body ${k + 1}`)   /* box and not extent: thin struts fall through its coarse mesh, and other programs cut the shape off at this box */, ps = Object.entries(b.props), f = B.fid(new Fn(name, [['pos', V]], { distance: b.field, ...(b.colour && { color: b.colour }), ...Object.fromEntries(ps.map(([, v], i) => [`property_${i}`, v])) })), ls = { functionid: f, channel: 'distance', minfeaturesize: 0, meshbboxonly: true }
       if (b.colour || ps.length) { const id = ls.volumeid = B.id(); B.res.push({ kind: 'xml', id, tag: 'v:volumedata', attrs: { id: String(id) }, children: [...(b.colour ? [{ tag: 'v:color', attrs: { functionid: String(f), channel: 'color' } }] : []), ...ps.map(([n], i) => ({ tag: 'v:property', attrs: { name: `fk:${slug(n)}`, functionid: String(f), channel: `property_${i}` } }))] }) }
-      const [v, t] = boxMesh(lo.map(x => x - pad), hi.map(x => x + pad)), m = ls.meshid = B.id(); B.res.push({ id: m, kind: 'mesh', attrs: { type: 'other', name: `${name} bounds` }, vertices: B.buf(v), triangles: B.buf(t) }); const id = B.id(); own.push(id); B.res.push({ id, kind: 'levelset', attrs: { type: 'model', name }, levelset: ls, metadata: meta({ 'fk:bounds': Object.keys(b.params).length ? 'loose' : 'tight', 'fk:pieces': b.pieces === 1 ? undefined : b.pieces }) })
+      const [v, t] = boxMesh(lo.map(x => x - pad), hi.map(x => x + pad)), m = ls.meshid = B.id(); B.res.push({ id: m, kind: 'mesh', attrs: { type: 'other', name: `${name} bounds` }, vertices: B.buf(v), triangles: B.buf(t) }); const id = B.id(); if (!fit) own.push(id); B.res.push({ id, kind: 'levelset', attrs: { type: fit ? 'other' : 'model', name }, levelset: ls, metadata: meta({ 'fk:bounds': Object.keys(b.params).length ? 'loose' : 'tight', 'fk:fitting': fit ? 1 : undefined, 'fk:pieces': b.pieces === 1 ? undefined : b.pieces }) })
     })
     if (step) for (const [s, id] of B.ids) if (s instanceof Source && s.step) { let p = steps[s.stepSha]; if (!p) { const n = slug(s.name); p = steps[s.stepSha] = `/3D/step/${n}${Object.values(steps).some(q => q.includes(n)) ? '_' + (Object.keys(steps).length + 1) : ''}.step`; doc.parts.push({ path: p, data: B.buf(s.step) }); doc.rels.push({ source: from, id: `step${doc.parts.length}`, type: 'http://schemas.openxmlformats.org/package/2006/relationships/mustpreserve', target: p }) } B.res.find(r => r.id === id).metadata = meta({ 'fk:step': p, 'fk:step-sha256': s.stepSha, 'fk:mesh-sha256': sha256(s.verts, s.tris), 'fk:tolerance': s.tol }) }
     bufs = B.bufs; doc.parts.push(...B.parts); B.parts.forEach((p, k) => doc.rels.push({ source: from, id: `img${k}`, type: 'http://schemas.microsoft.com/3dmanufacturing/2013/01/3dtexture', target: p.path }))
@@ -197,11 +197,12 @@ export function* stl(meshes) {
   }
 }
 
-/** An opened 3MF file: `bodies` can be combined, changed and saved again; `notes` tells what could not be used. */
+/** An opened 3MF file: `bodies` can be combined, changed and saved again; `fittings` are shown with them, but not part of the design; `notes` tells what could not be used. */
 export class Document {
   constructor(data) {
     Object.assign(this, read(data)); this.notes = []; this.bodies = []; this._s = new Map(); this._f = new Map(); this._m = new Map(this.doc.models.map(m => [m.path, m])); this._p = new Map(this.doc.parts.map(p => [p.path, p.data])); const root = this.doc.models[0]; this.title = root.metadata?.find(m => m.name === 'Title')?.value; const v = root.metadata?.find(m => m.name === 'fk:format')?.value ?? '1'; this.newer = +v > FORMAT; if (this.newer) this.notes.push(`the file was written by a newer fieldkit (format ${v}, this one knows ${FORMAT}). What it does not know is left out`); this.metadata = Object.fromEntries((root.metadata ?? []).map(m => [m.name, m.value]))
     for (const it of root.build) { const b = this._object(it.attrs?.['p:path'] ?? root.path, it.objectid); if (b) this.bodies.push(placed(b, it.transform)) }
+    this.fittings = this.doc.models.flatMap(m => m.resources.filter(r => r.kind === 'levelset' && mdOf(r)['fk:fitting']).map(r => this._object(m.path, r.id)))
   }
   _res(path, id) { const m = this._m.get(path); m.byId ??= new Map(m.resources.map(r => [r.id, r])); const r = m.byId.get(+id); if (!r) throw new RangeError(`resource ${id} is missing from ${path}`); return r }
   source(path, id) {
@@ -237,12 +238,12 @@ export class Document {
     this.notes.push(`${name ?? 'an object'} uses geometry that is not supported and was left out`); return null
   }
   _tint(b, vid, path) { if (vid) for (const c of this._res(path, vid).children ?? []) { const a = c.attrs, t = a.transform?.split(/\s+/).map(Number); if (c.tag !== 'v:color' && c.tag !== 'v:property') continue; const v = this.function(path, a.functionid).call(t ? affine(pos, t) : pos)[a.channel]; b = c.tag === 'v:color' ? b.color(v) : b.attribute(a.name.split(':').pop(), v) } return b }
-  get params() { return Object.assign({}, ...this.bodies.map(b => b.params)) }
+  get params() { return Object.assign({}, ...[...this.bodies, ...this.fittings].map(b => b.params)) }
   /** New parameter values for all bodies that have them. */
-  set(values) { this.bodies = this.bodies.map(b => { const p = b.params, v = Object.fromEntries(Object.entries(values).filter(([k]) => k in p)); return Object.keys(v).length ? b.set(v) : b }) }
+  set(values) { const one = b => { const p = b.params, v = Object.fromEntries(Object.entries(values).filter(([k]) => k in p)); return Object.keys(v).length ? b.set(v) : b }; this.bodies = this.bodies.map(one); this.fittings = this.fittings.map(one) }
   /** { path: bytes } of the STEP files inside */
   get step() { return Object.fromEntries([...this._p].filter(([p]) => /\.ste?p$/i.test(p)).map(([p, i]) => [p, this.bufs[i]])) }
-  save(o) { return save(this.bodies, { title: this.title, ...o }) }
+  save(o) { return save(this.bodies, { title: this.title, fittings: this.fittings, ...o }) }
 }
 /** Open a 3MF file from its bytes. */
 export const load = data => new Document(data)

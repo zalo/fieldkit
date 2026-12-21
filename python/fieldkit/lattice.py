@@ -88,10 +88,16 @@ def diamond(cell=10., thickness=None, **k): """Schwarz D wall; see tpms."""; ret
 
 
 # --- strut lattices. Cells with mirror planes are folded into one eighth, or into one 48th when the cell is a cube, so they stay cheap.
-_h, _q = .5, .25
+_h, _q, _c = .5, .25, 1 - .5 ** .5   # _c: where an edge of the cube is cut so that eight equal sides are left
 FOLDED = {"cubic": [((0, 0, 0), (_h, 0, 0))], "bcc": [((0, 0, 0), (_h, _h, _h))], "fcc": [((0, 0, 0), (_h, _h, 0))], "octet": [((0, 0, 0), (_h, _h, 0)), ((_h, _h, 0), (_h, 0, _h))], "octahedron": [((_h, _h, 0), (_h, 0, _h))],
-          "kelvin": [((_h, _q, 0), (_q, _h, 0)), ((_h, _q, 0), (_h, 0, _q))], "rhombic": [((_q, _q, _q), (_h, 0, 0)), ((_q, _q, _q), (_h, _h, _h))], "bcc_cubic": [((0, 0, 0), (_h, _h, _h)), ((0, 0, 0), (_h, 0, 0))], "fcc_bcc": [((0, 0, 0), (_h, _h, 0)), ((0, 0, 0), (_h, _h, _h))]}
+          "kelvin": [((_h, _q, 0), (_q, _h, 0)), ((_h, _q, 0), (_h, 0, _q))], "rhombic": [((_q, _q, _q), (_h, 0, 0)), ((_q, _q, _q), (_h, _h, _h))], "bcc_cubic": [((0, 0, 0), (_h, _h, _h)), ((0, 0, 0), (_h, 0, 0))], "fcc_bcc": [((0, 0, 0), (_h, _h, 0)), ((0, 0, 0), (_h, _h, _h))],
+          "fluorite": [((0, 0, 0), (_q, _q, _q)), ((_h, _h, 0), (_q, _q, _q))], "truncated_cubic": [((_c, 0, 0), (_h, 0, 0)), ((_c, 0, 0), (0, _c, 0))], "cubic_double": [((0, 0, 0), (_h, 0, 0)), ((_h, _h, _h), (_h, _h, 0))], "isotruss": [((0, 0, 0), (_h, _h, _h)), ((0, 0, 0), (_h, 0, 0)), ((_h, _h, _h), (_h, _h, 0))]}
 OPEN = {"diamond": ([(0, 0, 0), (.5, .5, 0), (.5, 0, .5), (0, .5, .5), (.25, .25, .25), (.75, .75, .25), (.75, .25, .75), (.25, .75, .75)], [(4, 0), (4, 1), (4, 2), (4, 3), (5, 1), (6, 2), (7, 3), (5, (1, 1, 0)), (6, (1, 0, 1)), (7, (0, 1, 1)), (5, (1, .5, .5)), (5, (.5, 1, .5)), (6, (1, .5, .5)), (6, (.5, .5, 1)), (7, (.5, 1, .5)), (7, (.5, .5, 1))])}
+def _reentrant(top=.85):
+    """Columns at the corners and in the middle of the cell, others half a cell higher at the middles of its sides, and struts from the ends of the first back to the ends of the second."""
+    A, B = [(0., 0.), (1., 0.), (0., 1.), (1., 1.), (.5, .5)], [(.5, 0.), (0., .5), (1., .5), (.5, 1.)]; low = round(1.5 - top, 9)
+    return [], [((*a, 1 - top), (*a, top)) for a in A] + [((*b, z), (*b, e)) for b in B for z, e in ((0., 1 - low), (low, 1.))] + [((*a, z), (*b, e)) for a in A for b in B if abs(a[0] - b[0]) + abs(a[1] - b[1]) < .6 for z, e in ((top, low), (1 - top, 1 - low))]
+OPEN["reentrant"] = _reentrant()
 
 
 def _segments(q, segs):
@@ -103,7 +109,7 @@ def _segments(q, segs):
 def strut_lattice(kind="bcc", cell=10., radius=.5, node=None, space=None):
     """Round struts along the edges of a repeating cell.
 
-    kind    cubic, bcc, fcc, octet, octahedron, kelvin, rhombic, bcc_cubic, fcc_bcc, diamond, or your own cell as (points in 0..1, pairs)
+    kind    cubic, bcc, fcc, octet, octahedron, kelvin, rhombic, bcc_cubic, fcc_bcc, fluorite, truncated_cubic, cubic_double, isotruss, reentrant, diamond, or your own cell as (points in 0..1, pairs)
     cell    a number, (x, y, z), a field, or a cell map (cells_on, cells_between), which gives straight beams between points of the true surface
     radius  a number or a field;  node: radius of a ball at every joint"""
     if isinstance(cell, CellMap):

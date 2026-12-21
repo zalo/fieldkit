@@ -23,8 +23,8 @@ Python 3.12 or newer. The C++ core is compiled during the installation, in one t
 
 <table>
 <tr>
-<td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=bike"><img src="docs/images/carved.webp" alt="A solid grey block with cut-outs for wheels and legs is taken away from the front until only the slender frame of a bicycle is left, and comes back"></a></td>
-<td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=bike"><img src="docs/images/bike.webp" alt="The finished bicycle frame from the side: thin members with triangular openings, coloured by stress from grey to orange"></a></td>
+<td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=bike"><img src="docs/images/carved.webp" alt="A bicycle with a solid grey block between its wheels. The block is taken away from the front until only a slender frame is left, and comes back"></a></td>
+<td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=bike"><img src="docs/images/bike.webp" alt="The finished bicycle: a frame of thin members with triangular openings, coloured by stress from grey to orange, between dark wheels"></a></td>
 </tr>
 <tr>
 <td width="50%"><a href="https://zalo.github.io/fieldkit/design.html?sample=drone"><img src="docs/images/shaped.webp" alt="A grey block in the shape of a cross is taken away from one side until only the slender frame of a quadcopter is left, and comes back"></a></td>
@@ -32,7 +32,7 @@ Python 3.12 or newer. The C++ core is compiled during the installation, in one t
 </tr>
 </table>
 
-**A bicycle frame from a block.** `fk.topology` got a solid block of 90 x 65 x 16 cm, the mounts for fork, cranks, seat post and rear axle, the room that wheels, chain, cranks, legs and rider need, and four loads. It kept 5.7 % of that space, then the members were turned into tubes with walls from 1.3 mm: 2.1 kg in printed aluminium. Under all four loads it bends less than a frame of round tubes of nearly the same weight, by 17 % when a rider stands on the pedal and by 37 % when pushed sideways. The highest stress is about 170 MPa in a few corners; the metal is listed with 230. The recipe is one file, [examples/bike.py](examples/bike.py), and takes 11 minutes with a graphics card. It is calculated only: no fatigue, no joints, no brake mounts. Do not ride it.
+**A bicycle frame from a block.** `fk.topology` got a solid block of 90 x 65 x 16 cm, the mounts for fork, cranks, seat post and rear axle, the room that wheels, chain, cranks, legs and rider need, and four loads. It kept 5.7 % of that space, then the members were turned into tubes with walls from 1.3 mm: 2.1 kg in printed aluminium. Under all four loads it bends less than a frame of round tubes of nearly the same weight, by 17 % when a rider stands on the pedal and by 37 % when pushed sideways. The highest stress is about 170 MPa in a few corners; the metal is listed with 230. The recipe is one file, [examples/bike.py](examples/bike.py), and takes 11 minutes with a graphics card. Wheels, fork, cranks, saddle and handlebars ([examples/bike_parts.py](examples/bike_parts.py)) only show how it is used; the viewer hides them with a button. It is calculated only: no fatigue, no joints, no brake mounts. Do not ride it.
 
 **A quadcopter frame.** Given were the space it may fill, its mounts for motors, electronics and battery, and five loads: full thrust, two motors alone in two ways, and a knock against one motor from the front and from below. In flight nothing holds a frame, so the inertia of motors, battery and electronics balances every load. It kept the third of the space that carries all this best, 97 g in solid nylon. `printed="+z"` keeps overhangs small, and `angle=` sets how far a surface may lean; overhangs of up to 2 mm remain. The colour is the highest stress of the five loads. Nobody has printed or flown the frame. The program is `drone` in [examples/web_samples.py](examples/web_samples.py), and [Simulation](docs/simulation.md#shapes-found-by-the-solver) explains the method.
 
@@ -99,7 +99,7 @@ Each picture opens the sample in the viewer. All of them are made by [examples/w
 </tr>
 </table>
 
-### Drones, model planes and light parts
+### Drones, bicycles and light parts
 
 <table>
 <tr>
@@ -109,7 +109,8 @@ Each picture opens the sample in the viewer. All of them are made by [examples/w
 </tr>
 <tr>
 <td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=bends"><img src="docs/images/bends.webp" alt="A bent sheet metal bracket covered by an orange lattice"></a><br><b>Stiffened sheet metal.</b> One lattice over five faces, both bends and around the openings.</td>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=bike"><img src="docs/images/bike.webp" alt="A bicycle frame of slender hollow members, coloured by stress"></a><br><b>Bicycle frame.</b> 2.1 kg of hollow members, found by the solver in a solid block of 90 x 65 x 16 cm from four loads of a rider. Calculated only; do not ride it.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=bike"><img src="docs/images/bike.webp" alt="A racing bicycle whose frame consists of slender hollow members, coloured by stress; wheels, saddle and handlebars are dark"></a><br><b>Bicycle frame.</b> 2.1 kg of hollow members, found by the solver in a solid block of 90 x 65 x 16 cm from four loads of a rider. Calculated only; do not ride it.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=saddle"><img src="docs/images/saddle.webp" alt="A bicycle saddle whose padding is an open grey lattice that follows its curved top, orange under the sit bones"></a><br><b>Bicycle saddle.</b> Cells between top and base, in rows that follow the shape and lead around the opening. Thin struts under the sit bones let the padding sink more than twice as far there as firm ones would. Calculated only.</td>
 </tr>
 </table>
 

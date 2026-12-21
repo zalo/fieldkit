@@ -43,3 +43,19 @@ def test_hand_has_zones(samples):
     """Joints take a fifth of the space, bones and back about twice as much, and everything is one piece"""
     b = samples.hand(); assert b.mesh(.4).pieces() == 1; r = np.random.default_rng(0); full = lambda c, e: float((b(r.uniform(np.array(c) - e, np.array(c) + e, (60000, 3)).astype("f4")) < 0).mean())
     joint, bone = full((-10 - .026 * 9, 1.5, 100), (4, 3, 2.6)), full((-10 - .026 * 26, 1.5, 117), (4, 3, 4)); assert .12 < joint < .28 and .34 < bone < .5 and bone > 1.6 * joint, (joint, bone)
+
+
+def test_saddle(samples):
+    """One piece, whose net lies on the top; soft struts are thinner under the sit bones; nothing in the opening; and the base touches it from below without running into it"""
+    import saddle as S
+    b, p = S.padding(True); c = b.set(soft=1., firm=1.); assert b.connections(h=.3).whole
+    q = S.surface(np.random.default_rng(0).uniform(.02, .98, 20000), np.random.default_rng(1).uniform(-.97, .97, 20000)); on = b((q - [0, 0, .15]).astype("f4")) < 0; assert .3 < on.mean() < .7 and (b((q + [0, 0, .3]).astype("f4")) > 0).all()   # the net follows the top, and nothing sticks out
+    inside = S.surface(np.linspace(6, 16, 40) / S.ROWS, np.full(40, .05)) - [0, 0, 5]; assert (b(inside.astype("f4")) > 1).all()
+    sit = (np.abs(q[:, 0] + 4) < 12) & (np.abs(np.abs(q[:, 1]) - 50) < 8); back = (np.abs(q[:, 0] + 45) < 12) & (np.abs(q[:, 1]) < 25); low = (q - [0, 0, .15]).astype("f4"); thin = lambda w: (b(low[w]) < 0).mean() / (c(low[w]) < 0).mean(); assert thin(sit) < .8 < .9 < thin(back)
+    v = S.base().mesh(1.).verts; assert S.outline()(v).min() > -.12
+
+
+def test_bicycle_parts_fit_the_frame(samples):
+    """Wheels, fork, cranks, chain and saddle meet the frame at its mounts and run through it nowhere"""
+    import bike_parts as P
+    f = samples.bike(); b = P.parts(); v = b.mesh(3.).verts; d = f(v); assert d.min() > -1. and (d < .3).sum() > 50; lo, hi = b.box(); assert abs(lo[2] - P.B.GROUND) < 1 and 1600 < hi[0] - lo[0] < 1750

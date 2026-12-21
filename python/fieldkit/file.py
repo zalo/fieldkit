@@ -70,7 +70,7 @@ def _box(lo, hi): v = np.array([[x, y, z] for z in (lo[2], hi[2]) for y in (lo[1
 def _meta(d): return [{"name": k, "value": str(v), "preserve": "1"} for k, v in d.items() if v is not None]
 
 
-def save(path, *bodies, h=None, mesh=True, field=True, step=True, title=None, metadata=None, engine=None, level=6, simplify=None, pieces=None):
+def save(path, *bodies, h=None, mesh=True, field=True, step=True, title=None, metadata=None, engine=None, level=6, simplify=None, pieces=None, fittings=()):
     """Write bodies to a 3MF file.
 
     h      cell size of the stored mesh (default: 1/200 of the longest side, or coarser to stay near 400,000 triangles; finer where thin walls would fall apart, see Body.print_mesh)
@@ -79,25 +79,28 @@ def save(path, *bodies, h=None, mesh=True, field=True, step=True, title=None, me
     step   include the STEP files of imported parts
     simplify   tolerance in mm for the stored mesh: far fewer triangles where the part is flat. The design itself is not affected.
     pieces     how many separate pieces each body is meant to have (default: 1, or what Body.apart says). A warning tells about others: loose scraps, or parts that nothing holds
+    fittings   bodies that show how the design is used, such as the wheels around a frame. They are drawn by fieldkit's viewer, but are not part of the design: slicers do not see
+               them, and they do not count in its size, weight and pieces. They come back as Document.fittings
     Returns the number of bytes; path=None returns the bytes."""
     from .body import body
-    bodies = [body(b) for q in bodies for b in (q if isinstance(q, (list, tuple)) else [q])]
+    flat = lambda bs: [body(b) for q in bs for b in (q if isinstance(q, (list, tuple)) else [q])]; bodies, fittings = flat(bodies), flat([fittings])
+    if fittings and not field: raise ValueError("fittings are stored as fields; leave field=True")
     if not bodies: raise ValueError("nothing to save")
     if not (mesh or field): raise ValueError("choose mesh, field or both")
     doc = {"models": [], "parts": [], "rels": [{"source": "/", "id": "rel0", "type": MODEL, "target": ROOT}], "types": {"defaults": dict(TYPES), "overrides": {}}}; bufs = []; own = []; B = None
     if field:
         vals = {}
-        for b in bodies:
+        for b in bodies + fittings:
             for k, p in b.params.items():
                 if vals.setdefault(k, p["value"]) != p["value"]: raise ValueError(f"two bodies use different values for the parameter {k!r}; save them to separate files or give the parameters different names")
         B = Builder(vals); steps = {}
-        for k, b in enumerate(bodies):   # box() and not extent(): thin struts fall through its coarse mesh, and other programs cut the shape off at this box
-            lo, hi = b.box(engine); pad = .02 * float((hi - lo).max()); free = bool(b.params); name = b.name or f"body {k + 1}"
+        for k, b in enumerate(bodies + fittings):   # box() and not extent(): thin struts fall through its coarse mesh, and other programs cut the shape off at this box
+            lo, hi = b.box(engine); pad = .02 * float((hi - lo).max()); free = bool(b.params); fit = k >= len(bodies); name = b.name or (f"fitting {k + 1 - len(bodies)}" if fit else f"body {k + 1}")
             out = {"distance": b.field} | ({"color": b.color_} if b.color_ is not None else {}) | {f"property_{i}": v for i, v in enumerate(b.props.values())}; f = B.fid(Function(name, [("pos", V, None)], out)); ls = {"functionid": f, "channel": "distance", "minfeaturesize": 0, "meshbboxonly": True}
             if b.color_ is not None or b.props:
                 q = B.new(); B.res.append({"kind": "xml", "id": q, "tag": "v:volumedata", "attrs": {"id": str(q)}, "children": ([{"tag": "v:color", "attrs": {"functionid": str(f), "channel": "color"}}] if b.color_ is not None else []) + [{"tag": "v:property", "attrs": {"name": f"fk:{_name(n)}", "functionid": str(f), "channel": f"property_{i}"}} for i, n in enumerate(b.props)]}); ls["volumeid"] = q
             v, t = _box(lo - pad, hi + pad); m = B.new(); B.res.append({"id": m, "kind": "mesh", "attrs": {"type": "other", "name": f"{name} bounds"}, "vertices": B.buf(v), "triangles": B.buf(t)}); ls["meshid"] = m
-            i = B.new(); own.append(i); B.res.append({"id": i, "kind": "levelset", "attrs": {"type": "model", "name": name}, "levelset": ls, "metadata": _meta({"fk:bounds": "loose" if free else "tight", "fk:pieces": q if (q := int(pieces or b._apart)) != 1 else None})})
+            i = B.new(); own += [] if fit else [i]; B.res.append({"id": i, "kind": "levelset", "attrs": {"type": "other" if fit else "model", "name": name}, "levelset": ls, "metadata": _meta({"fk:bounds": "loose" if free else "tight", "fk:fitting": 1 if fit else None, "fk:pieces": q if (q := int(pieces or b._apart)) != 1 else None})})
         for i, src in B.sources.items():
             if isinstance(src, Source) and src.step is not None and step:
                 r = next(r for r in B.res if r["id"] == i); h1 = hashlib.sha256(src.step).hexdigest(); p = steps.get(h1)
@@ -138,7 +141,7 @@ def _name(s): import re; return re.sub(r"\W+", "_", str(s)).strip("_") or "part"
 
 
 class Document:
-    """A 3MF file. `bodies` are ready to combine, change and save again; `doc` and `bufs` hold the raw contents."""
+    """A 3MF file. `bodies` are ready to combine, change and save again; `fittings` are shown with them, but not part of the design; `doc` and `bufs` hold the raw contents."""
     def __init__(s, data, name=None):
         s.doc, s.bufs = N.read(data); s.name = name; s._models = {m["path"]: m for m in s.doc["models"]}; s._parts = {p["path"]: p["data"] for p in s.doc["parts"]}; s._src, s._fn, s.notes = {}, {}, []; s.bodies = []; root = s.doc["models"][0]
         v = next((m["value"] for m in root.get("metadata", []) if m["name"] == "fk:format"), "1"); s.newer = v.isdigit() and int(v) > FORMAT
@@ -146,6 +149,7 @@ class Document:
         for k, it in enumerate(root["build"]):
             b = s._object(it.get("attrs", {}).get("p:path") or root["path"], it["objectid"])
             if b is not None: s.bodies.append(_placed(b, it.get("transform")))
+        s.fittings = [s._object(m["path"], r["id"]) for m in s.doc["models"] for r in m["resources"] if r["kind"] == "levelset" and any(q["name"] == "fk:fitting" for q in r.get("metadata", []))]
         for n in s.notes: warnings.warn(n, stacklevel=3)
     def _res(s, path, i):
         for r in s._models[path]["resources"]:
@@ -212,7 +216,7 @@ class Document:
         if not s.bodies: raise ValueError("the file has nothing to build")
         return s.bodies[0].union(*s.bodies[1:]) if len(s.bodies) > 1 else s.bodies[0]
     @property
-    def params(s): return {k: v for b in s.bodies for k, v in b.params.items()}
+    def params(s): return {k: v for b in s.bodies + s.fittings for k, v in b.params.items()}
     @property
     def functions(s): return {r["name"]: s.function(m["path"], r["id"]) for m in s.doc["models"] for r in m["resources"] if r["kind"] == "function"}
     @property

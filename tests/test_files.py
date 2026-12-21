@@ -1,12 +1,12 @@
 """3MF files: what we write comes back, other programs accept it, and it follows the published schemas."""
 import os
-import io, re, warnings, zipfile
+import io, os, re, subprocess, sys, warnings, zipfile
 from pathlib import Path
 import numpy as np, pytest
 import fieldkit as fk
 from fieldkit import graph as G, native as N
 
-ROOT = Path(__file__).resolve().parents[1]; STEP = ROOT / "examples/step/machined_bracket.step"; SPECS = Path(os.environ.get("FIELDKIT_3MF_SPECS", "3mf-specs-not-given")); R = np.random.default_rng(1)
+ROOT = Path(__file__).resolve().parents[1]; ENV = os.environ | {"PYTHONPATH": str(ROOT / "python")}; STEP = ROOT / "examples/step/machined_bracket.step"; SPECS = Path(os.environ.get("FIELDKIT_3MF_SPECS", "3mf-specs-not-given")); R = np.random.default_rng(1)
 
 
 def design():
@@ -110,3 +110,20 @@ def test_bounds_in_the_file_hold_the_whole_shape():
     """Programs that follow the specification cut the shape off at the bounding mesh. Thin struts at the edge must not fall through"""
     b = fk.sphere(20) | fk.beams([(0, 0, 0), (0, 0, 60), (55, 0, 60)], [(0, 1), (1, 2)], .15); d = N.read(fk.save(None, b, mesh=False)); m = next(r for r in d[0]["models"][0]["resources"] if r["kind"] == "mesh" and r["attrs"].get("type") == "other")
     v = d[1][m["vertices"]].reshape(-1, 3); assert v[:, 2].max() >= 60.15 and v[:, 0].max() >= 55.15 and v[:, 2].max() < 64
+
+
+def test_fittings_are_shown_but_not_part_of_it(tmp_path):
+    """Bodies that only show how a design is used come back, follow the parameters, and are invisible to other programs"""
+    import json, lib3mf
+    a = fk.param("a", 6, min=4, max=9); part, axle = fk.sphere(a).named("ball"), fk.cylinder(2, a * 4).color((.5, .5, .5)).named("axle"); f = tmp_path / "f.3mf"; part.save(f, h=.5, fittings=axle)
+    d = fk.load(f); assert [b.name for b in d.bodies] == ["ball"] and [b.name for b in d.fittings] == ["axle"] and set(d.params) == {"a"} and d.body.mesh(.5).verts[:, 2].max() < 6.1
+    q = np.array([[0, 0, 11.], [0, 0, 13.], [3, 0, 0]], "f4"); assert np.allclose(d.fittings[0](q), axle(q), atol=1e-5) and d.fittings[0].color_ is not None
+    w = lib3mf.get_wrapper() if hasattr(lib3mf, "get_wrapper") else lib3mf.Wrapper(); m = w.CreateModel(); r = m.QueryReader("3mf"); r.ReadFromFile(str(f)); it = m.GetBuildItems(); n = 0
+    while it.MoveNext(): n += 1
+    assert n == 1
+    g = tmp_path / "g.3mf"; r = subprocess.run([sys.executable, "-m", "fieldkit", "convert", str(f), str(g), "a=8"], capture_output=True, text=True, env=ENV); assert r.returncode == 0, r.stderr
+    e = fk.load(g); assert len(e.fittings) == 1 and e.fittings[0](np.array([[0, 0, 15.]], "f4"))[0] < 0 < e.fittings[0](np.array([[0, 0, 17.]], "f4"))[0]
+    r = json.loads(subprocess.run([sys.executable, "-m", "fieldkit", "info", str(f)], capture_output=True, text=True, env=ENV).stdout); assert r["fittings"] == ["axle"] and len(r["bodies"]) == 1
+    with pytest.raises(ValueError, match="field"): fk.save(None, part, field=False, fittings=axle)
+    with pytest.raises(ValueError, match="different values"): fk.save(None, part, fittings=axle.set(a=5))
+    flat = fk.load(fk.save(None, part, mesh=False, fittings=[axle, fk.box(2)])); assert len(flat.bodies) == 1 and [b.name for b in flat.fittings] == ["axle", "box"]

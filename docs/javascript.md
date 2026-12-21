@@ -13,7 +13,7 @@ import * as fk from './js/index.js'
 await fk.init()
 
 const file = fk.load(bytes)                                    // Uint8Array or ArrayBuffer of a .3mf
-file.params                                                    // { wall: { value, min, max, unit } }
+file.params                                                    // { wall: { value, min, max, unit } }; bodies are in file.bodies, what is only shown with them in file.fittings
 file.set({ wall: 2 })
 const { verts, tris } = file.bodies[0].mesh({ h: .5 })         // typed arrays for a BufferGeometry
 const saved = file.save()

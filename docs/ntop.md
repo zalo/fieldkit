@@ -14,7 +14,7 @@ nTop is a trademark of nTop Inc. This project is not affiliated with nTop Inc., 
 
 ## In short
 
-* Of 642 blocks, 197 have a direct counterpart, and 201 are done in another way with one or two existing calls. 99 are covered partly, 123 are missing, and 22 are not needed here.
+* Of 642 blocks, 197 have a direct counterpart, and 201 are done in another way with one or two existing calls. 100 are covered partly, 122 are missing, and 22 are not needed here.
 * The numbers flatter fieldkit: arithmetic alone makes 62 blocks, while buckling is a single one. The ranking below is more useful than the counts.
 * Modelling, periodic and random lattices, lattices on CAD faces, linear stress, steady heat and topology optimisation for stiffness are covered.
 * The largest gaps for prosthetics, braces and filament prints: buckling, lattices that follow a scanned surface, limits on stress and movement in the optimisation, and materials that are weaker across their layers.
@@ -52,13 +52,13 @@ nTop is a trademark of nTop Inc. This project is not affiliated with nTop Inc., 
 | Parameter Optimization (beta) | 13 | 2 | 1 | 3 | 7 |  |
 | Utilities | 64 | 11 | 36 | 13 | 4 |  |
 | Manufacturing | 30 | 7 | 7 |  | 10 | 6 |
-| Beta | 19 | 4 | 1 | 2 | 11 | 1 |
+| Beta | 19 | 4 | 1 | 3 | 10 | 1 |
 | Rib Design | 10 | 2 |  | 5 | 3 |  |
 | Additive Manufacturing | 22 | 1 | 8 |  | 2 | 11 |
 | Architected Materials | 28 | 6 | 14 | 5 | 3 |  |
 | Design Analysis | 27 | 13 | 4 | 2 | 8 |  |
 | Lightweighting | 7 | 1 | 6 |  |  |  |
-| **All** | **642** | **197** | **201** | **99** | **123** | **22** |
+| **All** | **642** | **197** | **201** | **100** | **122** | **22** |
 
 ## The gaps, ranked
 
@@ -88,7 +88,7 @@ Ranked by use for design without a screen, by programs and agents, and for breat
 | 20 | More rules for optimised shapes | Max Feature Size, Pattern Repetition, Demold, Milling | Even wall thickness is useful for prints, the rest for other processes | low | medium | Largest thickness first |
 | 21 | Meshes for parts of several materials | Multi-Region Mesh from Implicit | Hard and soft filament in one part | low | medium | One mesh with shared borders |
 | 22 | Heating over time, radiation, changing properties | Transient and Nonlinear Thermal Analysis, Radiation Boundary Load | Rarely needed for these parts | low | medium | Time steps on the present grid |
-| 23 | Supports and plates | Manufacturing Support Volume and Beams, 2D Nesting, Minimum Height Orientation | Slicers for filament do this well | low | medium | Only the volume of supports, as a number for `orient` |
+| 23 | Supports and plates | Manufacturing Support Volume and Beams, 2D Nesting, Minimum Height Orientation | Slicers for filament do this well | low | medium | Tree supports are there as a beta (`supports`); missing: the volume of supports as a number for `orient` |
 | 24 | Laser paths and more layer formats | Hatch (three blocks), CLF, SLC, Import Slice Stack | Metal printers | low | medium | CLF and SLC first |
 | 25 | Draft and moulds | Add Draft, Demold Constraint | Cast and moulded parts | low | medium | Slanted offset away from a parting plane |
 | 26 | Special cases of analysis | Cyclic Symmetry, Superelement, Inertia Relief, Aircraft Flow Analysis | Wheels, aircraft, satellites | low | medium | On demand |
@@ -248,7 +248,7 @@ Blocks with the same purpose and the same answer share a row. `part`, `a` and `b
 
 | nTop block | What it is for | fieldkit | How, or what is missing |
 |---|---|---|---|
-| Graph Unit Cell | library of strut cells | yes | `strut_lattice`: cubic, bcc, fcc, octet, octahedron, kelvin, rhombic, diamond and mixtures |
+| Graph Unit Cell | library of strut cells | yes | `strut_lattice`: cubic, bcc, fcc, octet, octahedron, kelvin, rhombic, diamond, fluorite, isotruss, re-entrant, truncated cube and mixtures; `make_lattice` also makes plate foams and honeycombs |
 | Walled TPMS Unit Cell, TPMS Unit Cell with Offset | minimal surfaces as walls or as filled halves | yes | `tpms(kind, cell, thickness= / density= / solid=)`, 8 kinds |
 | Walled TPMS Unit Cell with Offset | wall that lies beside the middle surface | partly | with `solid=a` minus `solid=b` |
 | Orient Unit Cell | turn the cell | other way | `.rotate`, `space=` |
@@ -693,7 +693,7 @@ Blocks with the same purpose and the same answer share a row. `part`, `a` and `b
 
 | nTop block | What it is for | fieldkit | How, or what is missing |
 |---|---|---|---|
-| Manufacturing Support Beams | struts as supports | missing |  |
+| Manufacturing Support Beams | struts as supports | partly | `supports(part)` (beta): tree supports, solid or hollow; no straight bars, no choice of single points |
 | Add Draft | slanted sides for moulds | partly | `.offset(-fk.z * k)` for a whole part; build123d has `draft` for CAD parts |
 
 **Shell modeling**, https://docs.ntop.com/Product-Documentation/ntop/block-documentation/blocks/beta/shell-modeling

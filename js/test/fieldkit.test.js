@@ -26,6 +26,11 @@ test('files keep the whole design', () => {
   const p = Float32Array.from({ length: 3000 }, () => Math.random() * 30 - 15), x = a.distance(p), y = d.bodies[0].distance(p); x.forEach((v, i) => near(v, y[i], 1e-5)); assert.deepEqual([...d.bodies[0].colours([0, 0, -1])], [1, 0, 0]); d.set({ wall: 3 }); const e = fk.load(d.save()); assert.equal(e.params.wall.value, 3); const z = a.set({ wall: 3 }).distance(p), w = e.bodies[0].distance(p); z.forEach((v, i) => near(v, w[i], 1e-5))
   const n = fk.load(fk.save(a, { mesh: false })); near(n.bodies[0].distance([0, 0, 11])[0], a.distance([0, 0, 11])[0], 1e-5); assert.equal(n.bodies[0].union(fk.box(3)).mesh().tris.length % 3, 0)
 })
+test('fittings are kept, but are not part of the design', () => {
+  const r = fk.param('r', 5, { min: 3, max: 8 }), d = fk.load(fk.save(fk.sphere(r).named('ball'), { h: .5, fittings: fk.cylinder(1, r.mul(4)).color([.5, .5, .5]).named('axle') })); assert.deepEqual([d.bodies.map(b => b.name), d.fittings.map(b => b.name), Object.keys(d.params)], [['ball'], ['axle'], ['r']])
+  d.set({ r: 7 }); const e = fk.load(d.save({ h: .5 })), z = e.fittings[0].distance([0, 0, 13, 0, 0, 15]); assert.ok(z[0] < 0 && z[1] > 0 && e.bodies.length === 1 && e.fittings[0].colour); assert.throws(() => fk.save(fk.sphere(2), { field: false, fittings: fk.sphere(1) }), /field/)
+})
+
 test('meshes', () => {
   const m = fk.torus(10, 3).mesh({ h: .4 }), b = fk.mesh(m.verts, m.tris, 'ring'), d = fk.load(fk.save(b.offset(1))); near(d.bodies[0].distance([10, 0, 0])[0], -4, .05); near(d.bodies[0].measure().volume / (2 * Math.PI ** 2 * 10 * 16), 1, .01)
 })

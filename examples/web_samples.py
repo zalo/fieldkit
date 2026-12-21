@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 import fieldkit as fk
 
-ROOT = Path(__file__).resolve().parents[1]; out = Path(sys.argv[1] if len(sys.argv) > 1 else "designs"); only = sys.argv[2:]; out.mkdir(parents=True, exist_ok=True)
+ROOT = Path(__file__).resolve().parents[1]; out = Path(sys.argv[1] if len(sys.argv) > 1 else "designs"); only = sys.argv[2:]; out.mkdir(parents=True, exist_ok=True); sys.path.insert(0, str(ROOT / "examples"))
 
 
 SOLID, FOLLOWS, STRAIGHT, GREY, WARM, DARK = (.3, .35, .41), (.95, .45, .1), (.25, .55, .85), (.42, .50, .58), (.90, .40, .14), (.16, .24, .34)
@@ -84,8 +84,14 @@ def drone(h=2.2, volume=.335, angle=40, member=5, parts=False):
 
 
 def bike():
-    """The frame of a road bicycle, found by the solver from a solid block of 90 x 65 x 16 cm. Given were the mounts for fork, cranks, seat post and rear axle, the room that wheels, cranks, chain, legs and rider need, and four loads: a rider standing on one pedal with 1100 N, 1200 N on the saddle, 600 N from the front against the front wheel, and a sideways push at that wheel. The slider brings the block back. The members are hollow with walls from 1.3 mm; cut the frame open to see them. It weighs 2.1 kg in printed aluminium. Colour: the highest stress of the four loads, red at 100 MPa and more. In a few corners it reaches about 170 on the finest cells; the metal is listed with 230. Under all four loads it bends less than a frame of round tubes of nearly the same weight (2.0 kg, 58 mm down tube): by 17 % when a rider stands on the pedal, by 37 % when pushed sideways. Calculated only: no fatigue, no joints, no brake mounts or cable guides. Not built and not tested. Do not ride it."""
+    """The frame of a road bicycle, found by the solver from a solid block of 90 x 65 x 16 cm. Given were the mounts for fork, cranks, seat post and rear axle, the room that wheels, cranks, chain, legs and rider need, and four loads: a rider standing on one pedal with 1100 N, 1200 N on the saddle, 600 N from the front against the front wheel, and a sideways push at that wheel. The slider brings the block back. The members are hollow with walls from 1.3 mm; cut the frame open to see them. It weighs 2.1 kg in printed aluminium. Colour: the highest stress of the four loads, red at 100 MPa and more. In a few corners it reaches about 170 on the finest cells; the metal is listed with 230. Under all four loads it bends less than a frame of round tubes of nearly the same weight (2.0 kg, 58 mm down tube): by 17 % when a rider stands on the pedal, by 37 % when pushed sideways. Calculated only: no fatigue, no joints, no brake mounts or cable guides. Not built and not tested. Do not ride it. Wheels, fork, cranks, saddle and handlebars are only there to show how the frame is used; the button hides them."""
     return fk.load(ROOT / "examples/assets/bike.3mf").bodies[0]   # examples/bike.py made it; that takes a graphics card and some minutes
+
+
+def saddle():
+    """The padding of a bicycle saddle: one lattice of soft struts whose cells follow the curved top. The rows run from tail to nose, bend outwards around the opening and close up where the saddle gets narrow. Downwards the cells fill the space to the base, 19 mm at the back and 5 mm at the edge. Readings of a pressure mat at about 340 points set the thickness of the struts: thin where the sit bones press (orange), thick elsewhere (grey). The sliders are the radii of both. With 400 N on it, the padding sinks 2.8 mm under the sit bones and 0.6 mm at the front; with firm struts everywhere it would be 1.2 mm under the sit bones. The highest stress, 4.0 MPa, is as much as the material is listed with, so there is no reserve. The readings are made up, with peaks of about 60 kPa as others have measured; put in your own with fk.field_from_points("mat.csv", "kPa"). 62 g in TPU 85A, for powder or resin printers. Base and rails are only shown with it. Calculated for small movements; nobody has printed it or sat on it yet."""
+    import saddle as s
+    return s.padding()
 
 
 def wing():
@@ -253,9 +259,16 @@ def finger(parts=False):
     body = body | (ridge & ~fk.plane("x", 2)); w, p = wheels[0] | wheels[1], patches[0] | patches[1]; b = body.color(fk.where(w.field < 0, FOLLOWS, fk.where(p.field < 0, STRAIGHT, GREY))).named("Finger of an armoured glove"); return (b, [(at, (fk.cylinder(R, 60).rotate(90, "x").move(at, 0, .5) & ~fk.slab("y", -5, 5)) | q) for (at, R), q in zip(joints, patches)]) if parts else b
 
 
-PA, TPU = "Nylon PA12", "TPU 95A"; MESH = dict(insole=(.5, .08), bike=(1., .15), hand=(.4, .1), socket=(None, .08))   # mm: cells and accuracy of the mesh in the file, where the usual ones miss thin walls or need many triangles
-SAMPLES = {insole: "TPU 85A", socket: PA, cover: PA, brace: PA, knee: TPU, finger: TPU, hand: "TPU 85A", fibres: TPU, drone: PA, bike: "AlSi10Mg", wing: "PLA", bracket: "AlSi10Mg", bends: "AlSi10Mg", damper: "TPU 85A", silencer: "PLA", foot: TPU, exchanger: "AlSi10Mg", mouse: PA, armadillo: PA, head: TPU}   # and what they are made of, in the order of the menu
+PA, TPU = "Nylon PA12", "TPU 95A"; MESH = dict(insole=(.5, .08), bike=(1., .15), saddle=(.3, .15), hand=(.4, .1), socket=(None, .08))   # mm: cells and accuracy of the mesh in the file, where the usual ones miss thin walls or need many triangles
+SAMPLES = {insole: "TPU 85A", socket: PA, cover: PA, brace: PA, knee: TPU, finger: TPU, hand: "TPU 85A", fibres: TPU, drone: PA, bike: "AlSi10Mg", saddle: "TPU 85A", wing: "PLA", bracket: "AlSi10Mg", bends: "AlSi10Mg", damper: "TPU 85A", silencer: "PLA", foot: TPU, exchanger: "AlSi10Mg", mouse: PA, armadillo: PA, head: TPU}   # and what they are made of, in the order of the menu
+def around(name):
+    """What is shown with a sample without being part of it"""
+    if name == "bike": import bike_parts; return bike_parts.parts()
+    if name == "saddle": import saddle; return saddle.base()
+    return ()
+
+
 if __name__ == "__main__":
     for f, material in SAMPLES.items():
         if only and f.__name__ not in only: continue
-        b = f(); n = b.save(out / f"{f.__name__}.3mf", title=b.name, metadata={"Description": f.__doc__, "material": material}, **dict(zip(("h", "simplify"), MESH.get(f.__name__, ())))); print(f"{f.__name__:10} {n / 1e6:5.2f} MB  {b.mesh()}")
+        b = f(); n = b.save(out / f"{f.__name__}.3mf", title=b.name, metadata={"Description": f.__doc__, "material": material}, fittings=around(f.__name__), **dict(zip(("h", "simplify"), MESH.get(f.__name__, ())))); print(f"{f.__name__:10} {n / 1e6:5.2f} MB  {b.mesh()}")
