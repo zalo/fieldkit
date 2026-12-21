@@ -63,3 +63,55 @@ def test_graded_lattice():
 def test_refuses_loads_that_depend_on_the_shape(what):
     t = fk.topology(fk.box(40, 10, 10)).fix("-x").load("+x", force=(0, 0, -1)); {"gravity": lambda: t.gravity(), "spin": lambda: t.spin(100), "heat": lambda: t.heat(50)}[what]()
     with pytest.raises(ValueError): t.solve(.3)
+
+
+def test_amount_out_of_reach_in_one_step():
+    """When no step can reach the wanted amount, the next one must start afresh: a multiplier kept from far out let the amount run away (bicycle frame, 2026-12-20)"""
+    from fieldkit.optimize import _update
+    r = np.random.default_rng(1); x = np.full(1000, .3); dJ, dV, fixed = -r.uniform(.1, 1, 1000), np.ones(1000), np.zeros(1000, bool); share = lambda z: float(z.mean()); guess = None; amounts = []
+    for _ in range(12): x, guess = _update(x, dJ, dV, share, .8, fixed, .1, guess); amounts.append(share(x)); assert guess is None or abs(guess) <= 200
+    assert abs(amounts[-1] - .8) < .01
+    for _ in range(12): x, guess = _update(x, dJ, dV, share, .2, fixed, .1, guess)
+    assert abs(share(x) - .2) < .01
+    x, _ = _update(x, dJ, np.zeros(1000), share, .2, fixed, .1, None); assert np.isfinite(x).all()
+
+
+def _arm(): L = lambda p: (p[:, 0] > 79.9) & (np.abs(p[:, 2]) < 6); t = fk.topology(fk.box(160, 40, 60), "AlSi10Mg").fix("-x").load(L, force=(0, 0, -500)); t.case().load(L, force=(0, 120, 0)); return t
+
+
+@pytest.fixture(scope="module")
+def thin(): return _arm().solve(mass=75, h=(4, 3), member=8, symmetry="y")
+
+
+def test_a_few_percent_from_coarse_to_fine(thin):
+    r = thin; V = 160 * 40 * 60; assert near(r.body.mesh(1.).measure()["volume"] * 2.67e-3, 75, .01) and near(r.volume, 75 / 2.67e-3 / V, .01) and r.body.connections().whole and np.allclose(r.cell, 3, rtol=.05)
+    q = np.random.default_rng(0).uniform(-1, 1, (4000, 3)) * (80, 20, 30); assert ((r.body(q) < 0) == (r.body(q * (1, -1, 1)) < 0)).mean() > .995
+    even = _arm().solve(mass=75, h=4, gradual=False, symmetry="y")   # the quick way loses a bar on the way here
+    try: b = sum(c.energy for c in even.check(h=1.6, check=False))
+    except ValueError: b = np.inf
+    assert sum(c.energy for c in r.check(h=1.6, check=False)) < .8 * b
+
+
+def test_goes_on_from_a_file(thin, tmp_path):
+    thin.shape.save(tmp_path / "a.3mf"); b = fk.load(tmp_path / "a.3mf").bodies[0]; t = _arm(); r = t.solve(mass=70, h=3, member=8, symmetry="y", start=b, grow=8, steps=12); assert len(r.history) <= 14 and near(r.body.mesh(1.).measure()["volume"] * 2.67e-3, 70, .01)
+    v = r.body.mesh(1.).verts; assert b(v).max() < 9.5   # nothing far from where it began
+    with pytest.raises(ValueError, match="not symmetric"): t.solve(mass=70, h=3, symmetry="y", start=fk.box(160, 10, 20).move(0, 12, 0))
+    with pytest.raises(ValueError, match="larger grow"): t.solve(mass=900, h=3, start=fk.box(160, 4, 4), grow=2)
+    with pytest.raises(ValueError, match="either"): t.solve(.1, mass=50)
+    with pytest.raises(ValueError, match="of the space"): t.solve(mass=5000)
+
+
+def test_hollow(thin):
+    r = thin; q = r.hollow(1.2, holes=0); solid = r.body.mesh(.8).measure()["volume"]; assert not q.holes and q.stress is None and len(q.spaces) and near(q.body.mesh(.6).measure()["volume"], solid - q.spaces.sum(), .02)
+    p = np.random.default_rng(1).uniform(-1, 1, (60000, 3)) * (80, 20, 30); d = r.body(p); c = q.core(p) < 0; assert c.any() and d[c].max() < -1.2 + .3 and (q.body(p[c]) > -.05).all()   # walls as thick as asked for, within a fraction of a sample
+    k = r.design._surface(r.h); load = k.p[(k.p[:, 0] > 79.9) & (np.abs(k.p[:, 2]) < 6)]; assert (q.body(load - (1.8, 0, 0)) < .1).mean() > .95   # solid behind the load
+    with pytest.raises(ValueError, match="thick enough"): r.hollow(12)
+    with pytest.raises(ValueError, match="at least as much"): r.hollow(2, stress=50, most=1)
+
+
+def test_hollow_by_stress_and_drained(thin):
+    from scipy.ndimage import label
+    r = thin; plain = r.hollow(1.2, stress=1e6, rounds=1, h=2); q = r.hollow(1.2, stress=.5 * plain.peak, rounds=2, h=2); assert q.mass > plain.mass and len(q.history) == 4 and q.history[2][1] < .99 * q.history[0][1]; assert float(fk.body(q.stress)(np.random.default_rng(2).uniform(-1, 1, (90000, 3)) * (80, 20, 30)).max()) > .8 * q.peak
+    pairs = {tuple(np.round(p * (1, -1, 1)).tolist()) for p, _ in q.holes}; assert len(q.holes) >= 2 and pairs == {tuple(np.round(p).tolist()) for p, _ in q.holes}
+    x = np.stack(np.meshgrid(*[np.arange(-a, a, .7) for a in (83, 23, 33)], indexing="ij"), -1); air = q.body(x) > 0; n = label(air)[1]; l = label(air)[0]; assert (np.bincount(l.ravel())[1:] > 40).sum() == 1   # every hollow space opens to the outside
+    assert q.check(h=2, check=False)[0].mass == pytest.approx(q.mass, rel=.03)

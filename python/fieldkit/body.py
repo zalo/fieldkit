@@ -234,7 +234,7 @@ class Body:
             try: f = s.mesh(.7 * m.h, engine=engine)
             except FieldkitError: break   # too large for this machine
             k, d = f._state()
-            if abs(k - n) <= .02 * n and abs(d - c) <= .02 * c + CRUMBS: settled = True
+            if abs(k - n) <= .02 * n and abs(d - c) <= .02 * c + CRUMBS and abs(f._volume() / m._volume() - 1) < .05: settled = True   # torn walls can have the same number of pieces by chance, but not the same volume
             else: m, n, c = f, k, d; settled = good()
         return m, n, settled
     def print_mesh(s, h=None, engine=None, most=4e6, pieces=None):
@@ -287,15 +287,24 @@ class Body:
             except N.FieldkitError: break   # not enough memory for more; the error says how good this one is
             a, c = m.measure(), a
         a["error"] = {k: abs(a[k] - c[k]) for k in ("volume", "area")}; return a
-    def thickness(s, samples=20000, engine=None):
-        """Wall thickness through surface points, straight along the inward normal: smallest, 1 % and median values and where the smallest is."""
-        m = s.mesh(engine=engine); r = np.random.default_rng(0); f = m.verts[m.tris].astype(float); n = np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]); a = np.linalg.norm(n, axis=1); i = r.choice(len(a), samples, p=a / a.sum()); u = r.dirichlet((1, 1, 1), samples); p = (f[i] * u[..., None]).sum(1); d = -(n[i] / a[i][:, None]); T = s.tape(engine); e = 2 * m.h; t = np.full(samples, e * .25); live = np.ones(samples, bool); last = t.copy()
+    def _through(s, m, samples, engine=None):
+        """Points of the surface near a mesh, and how thick the wall is behind them"""
+        r = np.random.default_rng(0); f = m.verts[m.tris].astype(float); n = np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]); a = np.linalg.norm(n, axis=1); i = r.choice(len(a), samples, p=a / a.sum()); u = r.dirichlet((1, 1, 1), samples); p = (f[i] * u[..., None]).sum(1); d = -(n[i] / a[i][:, None]); T = s.tape(engine); at = lambda q: T(q)[:, 0].astype(float)
+        for _ in range(6): p += d * np.clip(at(p), -.5 * m.h, .5 * m.h)[:, None]   # from the mesh onto the surface itself
+        first = .01 * m.h; good = (np.abs(at(p)) < .2 * first) & (at(p + d * first) < 0)
+        if not good.any(): raise ValueError("no wall was found with these cells; try a smaller h")
+        p, d = p[good], d[good]; last = np.full(len(p), first); t = last.copy(); live = np.arange(len(p))
         for _ in range(4000):
-            j = np.where(live)[0]
-            if not len(j): break
-            v = T(p[j] + d[j] * t[j][:, None])[:, 0]; out = v > 0; first = t[j] <= e * .25 + 1e-12; live[j[out & ~first]] = False; g = ~out | first; last[j[g]] = t[j[g]]; t[j[g]] += np.maximum(-v[g] * .9, m.h * .1)
+            if not len(live): break
+            v = at(p[live] + d[live] * t[live][:, None]); live, v = live[v <= 0], v[v <= 0]; last[live] = t[live]; t[live] += np.maximum(-v * .9, .02 * m.h)
         lo, hi = last.copy(), t.copy()
-        for _ in range(20): c = (lo + hi) / 2; inside = T(p + d * c[:, None])[:, 0] <= 0; lo, hi = np.where(inside, c, lo), np.where(inside, hi, c)
+        for _ in range(20): c = (lo + hi) / 2; inside = at(p + d * c[:, None]) <= 0; lo, hi = np.where(inside, c, lo), np.where(inside, hi, c)
+        q, e = p + d * hi[:, None], .05 * m.h; g = np.stack([at(q + e * a) - at(q - e * a) for a in np.eye(3)], 1); k = (g * d).sum(1) > .72 * np.linalg.norm(g, axis=1)   # next to a sharp edge the other face is close, but that is no wall
+        if k.any(): p, hi = p[k], hi[k]
+        return p, hi
+    def thickness(s, samples=20000, h=None, engine=None):
+        """Wall thickness through surface points, straight along the inward normal to a face within 45 degrees of parallel: smallest, 1 % and median values and where the smallest is. h: cell size of the mesh the points lie on (default: fine enough to show thin walls whole)"""
+        p, hi = s._through(s._settled(h, engine, 3e6)[0], samples, engine)
         k = int(np.argmin(hi)); return {"min": float(hi[k]), "p1": float(np.quantile(hi, .01)), "median": float(np.median(hi)), "at": p[k].tolist()}
     def clearance(s, other, engine=None):
         """Smallest gap to another body; negative when they overlap."""

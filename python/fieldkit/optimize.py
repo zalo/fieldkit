@@ -10,16 +10,21 @@
 
 Both search for the stiffest part (least work of the loads) with a given amount of material. Units as in study.py."""
 import math
+from copy import copy
 import numpy as np
+from . import gpu
 from . import graph as G
 from . import native as N
 from .body import Body, body
 from .graph import vector
 from .samples import distances, fill
 from .source import volume as _volume
-from .study import Effective, Study, effective, material as _material, study
+from .study import Effective, Study, _auto, effective, material as _material, study
 
 L = N.L; AXIS = {"x": 0, "y": 1, "z": 2}
+
+
+TOL = 1e-3   # of the solutions in a search, in energy. Ten times as much saves half of the time, but bars that carry little then come off by chance
 
 
 class _Cells:
@@ -102,18 +107,37 @@ class _Design(Study):
         s.loads = keep; return k, g, near, touched
     def _run(s, k, g, tol):
         """Solves all cases on the present stiffness -> work of the loads, and twice the energy of every cell"""
-        g.build(); J, e, keep = 0., 0., s.loads
-        for i, (w, c) in enumerate(s._cases): s.loads = c; s._rhs(k, g); g.solve(i, tol); q = g.energy(i, None, i, None); J += w * float(q.sum()); e = e + w * q
+        g.build(); J, e, keep, done = 0., 0., s.loads, False
+        if gpu.wanted(g.info["cells"], True):
+            b = []
+            for _, c in s._cases: s.loads = c; s._rhs(k, g); b.append(g.rhs())
+            done = gpu.solve(g, b, 0, tol, many=True)
+        for i, (w, c) in enumerate(s._cases):
+            q = g.energy(i, None, i, None) if done else None
+            if not done or abs(q.sum() - done[i]) > .01 * done[i]: s.loads = c; s._rhs(k, g); g.solve(i, tol); q = g.energy(i, None, i, None)   # energy and work are the same at the solution
+            J += w * float(q.sum()); e = e + w * q
         s.loads = keep; return J, e
     def _studies(s, b, parts, h, scale=None):
         r = []
-        for _, c in s._cases: q = Study(b, parts, h, scale, s.engine); q.supports, q.loads = list(s.supports), list(c); r.append(q)
+        for i, (_, c) in enumerate(s._cases):
+            q = Study(b, parts, h, scale, s.engine); q.supports, q.loads, q._slot = list(s.supports), list(c), i; r.append(q)
+            if i: q._skin, q._grid = r[0]._skin, r[0]._grid   # the same part on the same grid; only the loads differ
         return r
+    def _solved(s, b, h=None, tol=1e-4, **k):
+        """Result of every load case for a finished part"""
+        r = s._studies(b, s.parts if len(s.parts) > 1 else s.material, None); h = float(h or _auto(b, s.engine))
+        if len(r) > 1 and gpu._state["on"] is not False:   # all at once where a card does it
+            t, g, _ = r[0]._prepare(h)
+            if gpu.wanted(g.info["cells"], True):
+                f = []
+                for q in r: q._rhs(t, g); f.append(g.rhs())
+                if gpu.solve(g, f, 0, tol) is not None: g.ready = range(len(r))
+        return [q.solve(h, tol=tol, **k) for q in r]
 
 
 def _update(x, dJ, dV, share, target, fixed, move, guess):
     """Optimality criteria: more material where it saves the most work, until the amount fits. share(x) -> amount"""
-    B = np.sqrt(np.maximum(-dJ, 0) / np.maximum(dV, 1e-12)); a, b = np.maximum(x - move, 0), np.minimum(x + move, 1); at = lambda t: np.where(fixed, x, np.clip(x * B * math.exp(-t), a, b)); t = guess if guess is not None else math.log(float((x * B).sum() / max(x.sum(), 1e-9)) or 1.); ends = {}
+    dV = np.asarray(dV, float); B = np.sqrt(np.maximum(-np.asarray(dJ, float), 0) / np.maximum(dV, max(1e-6 * dV.max(), 1e-12))); a, b = np.maximum(x - move, 0), np.minimum(x + move, 1); at = lambda t: np.where(fixed, x, np.clip(x * B * math.exp(-t), a, b)); t = guess if guess is not None else math.log(float((x * B).sum() / max(x.sum(), 1e-9)) or 1.); ends = {}
     for k in range(60):   # the amount falls with t: bracket, then regula falsi (Illinois)
         z = at(t); f = share(z) - target
         if abs(f) < 3e-4 * max(target, 1e-3) or abs(t) > 200: break   # so far out, every cell has moved as much as it may in one step; the next step goes on from there
@@ -125,7 +149,7 @@ def _update(x, dJ, dV, share, target, fixed, move, guess):
             if k and side == last: ends[not side][1] *= .5; (u, p), (v, q) = ends[True], ends[False]
             t = (u * q - v * p) / (q - p)
         last = side
-    return z, t
+    return z, t if abs(t) <= 200 else None   # a value from so far out must not be the next guess, or the amount runs away
 
 
 def _dilate(c, points, depth):
@@ -140,63 +164,123 @@ class Topology(_Design):
         b = body(space); s.space = b; s.keeps = [body(v) for v in keep]
         for v in avoid: b = b - body(v)
         super().__init__(b, mat, h, None, engine)
-    def solve(s, volume=.3, h=None, member=None, symmetry=None, extrude=None, printed=None, angle=45., steps=80, detail=1., progress=None):
+    def solve(s, volume=None, h=None, member=None, symmetry=None, extrude=None, printed=None, angle=45., steps=None, detail=1., progress=None, mass=None, gradual=None, start=None, grow=None):
         """The stiffest shape with a given amount of material.
 
-        volume    share of the space that is filled, between 0 and 1
-        h         cell size in mm; default: about 200 thousand cells
+        volume    share of the space that is filled, between 0 and 1; default .3
+        mass      the amount in grams instead
+        h         cell size in mm; default: about 200 thousand cells. Several sizes, such as (6, 4, 3), from coarse to fine: every search looks only around the shape before it, so thin
+                  struts in a large space stay affordable
         member    thickness in mm that bars should have at least, roughly; default and least: 2.5 cells
         symmetry  "x", "xy" ...: mirrored about the middle of the space
         extrude   "z": the same cross-section all along that direction
         printed   "+z": layers grow in this direction and nothing hangs over by more than `angle`, so it prints without supports. Regions under load and those to keep
                   stay as they are; if they hang in the air, material grows below them
         angle     how far a surface may lean out from upright, in degrees, about; between 25 and 65
+        gradual   begin with far more material and take it away step by step. Slower, but long struts survive; default: below 8 % of the space
+        start     go on from this result or body, for example from a file; the search stays within `grow` mm of it (default: five cells, and room for a new bar)
+        steps     how many steps at most; default 80, 180 when gradual, 90 from a start
         progress  function that is called with (step, work of the loads, share of undecided cells)"""
-        if not 0 < volume < 1: raise ValueError("volume is a share of the space, between 0 and 1")
-        s._kinds(("gravity", "spin", "heat"), "own weight, rotation and heat change with the shape and are not part of this optimisation"); V0 = s.body.mesh(engine=s.engine).measure()["volume"]; h = float(h or s.h or (V0 / 2e5) ** (1 / 3)); s._shape(printed, angle); k, g, near, touched = s._begin(h); H = float(np.mean(g.h)); r = max(1.25 * float(member or 0), 2.8 * H)
-        c = _Cells(k, g, r, symmetry, extrude); must = _dilate(c.c, touched, 1.6 * H); 
+        if isinstance(h, (tuple, list)):
+            if not len(h): raise ValueError("h is one cell size or several")
+            for q in h: start = s.solve(volume, q, member, symmetry, extrude, printed, angle, steps, detail, progress, mass, gradual, start, grow)
+            return start
+        s._kinds(("gravity", "spin", "heat"), "own weight, rotation and heat change with the shape and are not part of this optimisation")
+        if mass is not None:
+            if volume is not None or len(s.parts) > 1: raise ValueError("give either volume or mass" if volume is not None else "with several materials, give the amount as volume, not as mass")
+            volume = mass / (s.material.density * 1e-3) / s._room()
+        volume = .3 if volume is None else volume
+        if not 0 < volume < 1: raise ValueError("volume is a share of the space, between 0 and 1" if mass is None else f"{mass:g} g would be {volume:.0%} of the space")
+        s._shape(printed, angle); part = s if start is None else s._around(start, float(h or s.h or 0), member, grow, symmetry); V0 = part._room(); volume *= s._room() / V0; h = float(h or s.h or (V0 / 2e5) ** (1 / 3))
+        if volume >= 1: raise ValueError("the room around the shape to start from is smaller than the amount of material; use a larger grow")
+        try: return part._search(s, h, volume, member, symmetry, extrude, printed, start, steps, detail, progress, gradual)
+        finally: gpu.rest()
+    def _room(s):
+        if s._volume is None: s._volume = s.body.mesh(engine=s.engine).measure()["volume"]
+        return s._volume
+    _volume = None
+    def _around(s, start, h, member, grow, symmetry):
+        """The same task in the room near a shape"""
+        b = start.body if isinstance(start, TopologyResult) else body(start); reach = 5 * float(np.mean(start.cell)) if isinstance(start, TopologyResult) else math.inf   # its distances end there
+        h = h or (b.mesh(engine=s.engine).measure()["volume"] / 1e5) ** (1 / 3); near = b.offset(min(float(grow or max(5 * h, 1.25 * float(member or 0))), reach))
+        for k in s.keeps: near = near | k.offset(2 * h)
+        r = copy(s); r._skin, r._grid, r._volume = {}, {}, None; r.near = near; r.body = s.body & near; k, q = r._surface(h), s._surface(h)
+        for a in symmetry or "":
+            i = AXIS[a]
+            if abs(k.lo[i] + k.hi[i] - q.lo[i] - q.hi[i]) > .5 * h: raise ValueError(f"the shape to start from is not symmetric about the middle of the space along {a}")
+        return r
+    def _search(s, whole, h, volume, member, symmetry, extrude, printed, start, steps, detail, progress, gradual):
+        k, g, near, touched = s._begin(h); H = float(np.mean(g.h)); r = max(1.25 * float(member or 0), 2.8 * H); c = _Cells(k, g, r, symmetry, extrude); must = _dilate(c.c, touched, (1.6 if start is None else 1.2) * H)
         for b in s.keeps: must |= b(c.c) < 0
         must = c.even(must.astype("f4")) > 1e-6; total = float(c.fill.sum()); share = float(c.fill[must].sum()) / total
         if share >= volume: raise ValueError(f"the regions to keep and those under load already fill {share:.0%} of the space; use a larger volume")
-        layers = _Printable(c, printed, must) if printed else None; x = np.where(must, 1., (volume - share) / (1 - share)); beta, soft, p = 1., 1e-4, 3.; J, history, stage, guess = None, [], 0, None
+        # most steps, share of the space at the end, sharpness, fewest steps, change of the work that ends the phase. At a few percent of the space, bars are lost that the search has not found worth it yet:
+        # so it begins with more, at the full penalty for grey, takes that away while shapes are still soft, and sharpens last
+        first = max(.16, 1.5 * volume); gradual = (volume < .08 and start is None) if gradual is None else gradual and start is None
+        plan = [(18, volume, 2. ** i, 12 if i == 0 else 6, 2e-3) for i in range(5)] if not gradual and start is None else [(n, v, b, int(.7 * n) + 6, 5e-4) for n, v, b in ([(30, first, 1.), (20, first, 3.), (90, volume, 5.), (20, volume, 10.), (20, volume, 16.)] if gradual else [(30, volume, 6.), (25, volume, 8.), (35, volume, 16.)])]
+        if steps and (gradual or start is not None): z = steps / sum(q[0] for q in plan); plan = [(max(2, round(n * z)), v, b, max(2, round(l * z)), e) for n, v, b, l, e in plan]
+        steps = steps or (80 if not gradual and start is None else 10 ** 6); layers = _Printable(c, printed, must) if printed else None; soft, p, beta = 1e-4, 3., 1.; v = plan[0][1]; J, history, it = None, [], 0
+        x = np.where(must, 1., (v - share) / (1 - share)) if start is None else np.where(must, 1., np.clip(.5 - (start.shape if isinstance(start, TopologyResult) else body(start))(c.c) / (2 * H), .002, 1))
         def dens(x, cut=.5):   # sharpened at a level: .5 gives the shape itself, more a thinner copy
             y = c.smooth(x); a, t, b = math.tanh(beta * cut), np.tanh(beta * (y - cut)), math.tanh(beta * (1 - cut)); q = np.where(must, 1., (a + t) / (a + b)); return np.clip(layers.forward(q) if layers else q, 0, 1), np.where(must, 0., beta * (1 - t * t) / (a + b))
         PROP = 1.   # kept regions that hang in the air cost as much as this multiple of the work of the loads
         THIN = .62   # stiffness is that of a slightly thinner copy, so that parts too thin to survive that do not pay (Wang, Lazarov, Sigmund 2011)
-        for it in range(steps):
-            rho, d = dens(x, THIN); S = soft + (1 - soft) * rho ** p; g.assign(S)
-            try: J0, (J, e) = J, s._run(k, g, 1e-3)
-            except N.FieldkitError as q: raise N.FieldkitError(f"the solver failed in step {it + 1} of the search ({q}). Mostly the shape has come apart by then, because the volume is too small to link all loads and supports: try a larger one than {volume:g}") from q
-            grey = float(4 * (rho * (1 - rho) * c.fill).sum() / total); history.append(J); stage += 1
-            if progress: progress(it, J, grey)
-            chain = lambda v, d, pull=0.: c.even(c.back((layers.back(v, pull) if layers else v) * d)); dJ = chain(-p * (1 - soft) * rho ** (p - 1) * e / S, d, PROP * J); _, d = dens(x); dV = chain(c.fill.astype(float), d); x, guess = _update(x, dJ, dV, lambda z: float((dens(z)[0] * c.fill).sum()) / total, volume, must, .2 / beta ** .5, guess); x = np.where(must, 1., c.even(x))
-            if stage >= (12 if beta == 1 else 6) and J0 and abs(J - J0) < 2e-3 * J or stage >= 18:
-                if beta >= 16: break
-                beta *= 2; stage = 0; guess = None
-        rho = dens(x)[0] if layers else np.where(must, 1., c.smooth(x)); return TopologyResult(s, h, c, rho, history, volume, detail, .9 if layers else .5)   # the smoothed values have the same boundary as the sharp ones, without steps
+        for n, end, beta, least, calm in plan:
+            was, guess = v, None
+            for i in range(n):
+                if it >= steps: break
+                v = was * (end / was) ** min(1, (i + 1) / (.7 * n)); rho, d = dens(x, THIN); S = soft + (1 - soft) * rho ** p; g.assign(S)
+                try: J0, (J, e) = J, s._run(k, g, TOL)
+                except N.FieldkitError as q: raise N.FieldkitError(f"the solver failed in step {it + 1} of the search ({q}). Mostly the shape has come apart by then, because the volume is too small to link all loads and supports: try a larger one than {volume:.3g}, or gradual=True") from q
+                grey = float(4 * (rho * (1 - rho) * c.fill).sum() / total); history.append(J); it += 1
+                if progress: progress(it - 1, J, grey)
+                chain = lambda v, d, pull=0.: c.even(c.back((layers.back(v, pull) if layers else v) * d)); dJ = chain(-p * (1 - soft) * rho ** (p - 1) * e / S, d, PROP * J); _, d = dens(x); dV = chain(c.fill.astype(float), d); x, guess = _update(x, dJ, dV, lambda z: float((dens(z)[0] * c.fill).sum()) / total, v, must, .2 / beta ** .5, guess); x = np.where(must, 1., c.even(x))
+                if i + 1 >= least and J0 and abs(J - J0) < calm * J: break
+        rho = dens(x)[0] if layers else np.where(must, 1., c.smooth(x))
+        if not (rho[~must] > .5).any(): raise ValueError(f"nothing solid was left: this is too little material for bars of {float(member or 2.5 * H):.3g} mm between all loads and supports. Give more volume or mass, or allow thinner bars with a smaller member and smaller cells")
+        return TopologyResult(whole, h, c, rho, history, v, detail, .9 if layers else .5 if start is None else .8, s.near, symmetry)   # the smoothed values have the same boundary as the sharp ones, without steps
+    near = None
 
 
 class _Outcome:
     def check(s, h=None, **k):
         """Studies of the finished part, with everything it was designed for: a Result, or one for each load case."""
-        r = [q.solve(h, **k) for q in s.design._studies(s.body, s.design.parts if len(s.design.parts) > 1 else s.design.material, None)]; return r[0] if len(r) == 1 else r
+        r = s.design._solved(s.body, h, **k); return r[0] if len(r) == 1 else r
     def preview(s, path=None, **k): return s.body.preview(path, **k)
 
 
 class TopologyResult(_Outcome):
-    """body: the finished shape. density: field from 0 (empty) to 1 (full). history: work of the loads after every step (N mm). volume: share of the space."""
-    def __init__(s, design, h, cells, rho, history, target, detail, blur):
+    """body: the finished shape. shape: the same before it is cut to its space, for round edges there: r.shape.intersect(space, round=2). density: field from 0 (empty) to 1 (full). history: work of the loads after every step (N mm). volume: share of the space."""
+    def __init__(s, design, h, cells, rho, history, target, detail, blur, near=None, symmetry=None):
         from scipy.ndimage import gaussian_filter, zoom
-        s.design, s.h, s.history, c = design, h, history, cells; W = gaussian_filter(c.dense(c.fill), blur, mode="constant"); a = gaussian_filter(c.dense(rho * c.fill), blur, mode="constant") / np.maximum(W, 1e-3); pad = 2; n = c.n + 2 * pad; v = np.zeros((*n[::-1], 1), "f4"); known = np.zeros(n[::-1], "u1"); core = (slice(pad, -pad),) * 3
-        v[core][..., 0] = a.transpose(2, 1, 0); known[core] = c.inside.transpose(2, 1, 0); v = fill(v[..., 0], known); lo, hi = c.lo - pad * c.h, c.lo + (c.n + pad) * c.h
+        s.design, s.h, s.history, s.cell, s.symmetry, c = design, h, history, cells.h, symmetry, cells; W = gaussian_filter(c.dense(c.fill), blur, mode="constant"); a = gaussian_filter(c.dense(rho * c.fill), blur, mode="constant") / np.maximum(W, 1e-3); pad = 2; n = c.n + 2 * pad; v = np.zeros((*n[::-1], 1), "f4"); known = np.zeros(n[::-1], "u1"); core = (slice(pad, -pad),) * 3
+        v[core][..., 0] = a.transpose(2, 1, 0); known[core] = c.inside.transpose(2, 1, 0); lo, hi = c.lo - pad * c.h, c.lo + (c.n + pad) * c.h
+        if near is not None:   # empty where the search did not look
+            o = np.argwhere(~known.astype(bool)); q = lo + (o[:, ::-1] + .5) * c.h; o = o[(near(q) > 0) & (design.body(q) < 0)]; known[tuple(o.T)] = 1
+        v = fill(v[..., 0], known)
         # the level at which the finished shape has the wanted volume, on samples twice as fine
         f = 2; fine = zoom(v, f, order=3, mode="nearest", grid_mode=True).astype("f4"); inner = zoom(np.pad(c.dense(c.fill), pad).transpose(2, 1, 0), f, order=0, grid_mode=True, mode="nearest"); u, w = fine.ravel(), inner.ravel(); o = np.argsort(-u); m = np.cumsum(w[o]); level = float(np.clip(u[o][min(int(np.searchsorted(m, target * m[-1])), len(o) - 1)], .15, .85))
         q = float(np.mean(c.h)); s.density = _volume(fine[..., None], lo, hi, "density")[0]
         # true distances from the smooth surface, kept as samples: small in the file, and good for offsets, fillets and lattices
         d, _ = distances((level - fine) * (3 * q), lo, hi, .5 * q / detail, q / (1.5 * detail), 6 * q)
-        shape = Body(d, lo, hi) & design.body; keep = None
+        keep = None
         for b in design.keeps: keep = b if keep is None else keep | b
-        s.body = (shape if keep is None else shape | (keep & design.body)).named(f"{design.space.name or 'part'}, optimised"); s.volume = s.body.mesh().measure()["volume"] / design.body.mesh().measure()["volume"]
+        want, off = target * float(c.fill.sum()) * float(np.prod(c.h)), 0.; was = None
+        for _ in range(4):   # evened out, thin bars lost a little: move the surface until the amount is right
+            s.shape = Body(d - off if off else d, lo, hi); shape = s.shape & design.body; s.body = (shape if keep is None else shape | (keep & design.body)).named(f"{design.space.name or 'part'}, optimised"); m = s.body.mesh(.4 * q).measure(); miss = want - m["volume"]
+            if abs(miss) < 3e-3 * want: break
+            area = m["area"] if was is None else np.clip((m["volume"] - was[1]) / (off - was[0]), .2 * m["area"], m["area"]); was = off, m["volume"]; off += miss / float(area)   # faces of the space do not move
+        s.volume = m["volume"] / design._room()
+    def hollow(s, wall, stress=None, most=None, holes=3., rounds=3, h=None, body=None):
+        """The same shape with a hollow inside: much stiffer than solid bars of the same weight, so search with two or three times the weight, and a `member` well above two walls. -> Hollow
+
+        wall    thickness in mm. What is kept, and the material behind the surfaces that carry loads and supports, stays solid
+        stress  MPa: where any load case has more than this, the wall gets thicker inwards, up to `most` mm in all (default: 3 walls), in as many rounds as `rounds`
+        holes   diameter in mm of drain holes, for powder or resin. Every hollow space gets at least two, far apart, where the stress is low, and is filled if none fits; 0: sealed
+        h       cell size of the studies in mm; default: one and a half walls
+        body    the outside, for example with rounded edges: r.shape.intersect(space, round=2); default: r.body"""
+        from .hollow import Hollow
+        return Hollow(s, float(wall), stress, 3 * wall if most is None else float(most), float(holes), rounds, float(h or 1.5 * wall), s.body if body is None else body)
     def __repr__(s): return f"<topology: {s.volume:.1%} of the space filled, work of the loads {s.history[-1]:.4g} N mm after {len(s.history)} steps on cells of {s.h:.3g} mm>"
 
 
@@ -236,7 +320,7 @@ class Grade(_Design):
         g.materials(list(mats)); ref = np.trace(mats, axis1=1, axis2=2); full = float(np.trace(s.material.stiffness)); stiff = PchipInterpolator(T, ref); slope, dfill = stiff.derivative(), fills.derivative(); span = s.sizes[1] - s.sizes[0]; want, x, gain = again or (volume, np.full(len(c.c), (volume - lo) / (hi - lo)), None); J, history, guess = None, [], None
         amount = lambda q: float(((solid + (1 - solid) * fills(s.sizes[0] + span * q)) * c.fill).sum()) / total
         for it in range(steps):
-            q = c.smooth(x); z = s.sizes[0] + span * q; b = np.clip(np.round(q * 64).astype(int), 0, 64); S = solid * full + (1 - solid) * stiff(z); g.assign(S / ref[b], b); J0, (J, e) = J, s._run(k, g, 1e-3); history.append(J)
+            q = c.smooth(x); z = s.sizes[0] + span * q; b = np.clip(np.round(q * 64).astype(int), 0, 64); S = solid * full + (1 - solid) * stiff(z); g.assign(S / ref[b], b); J0, (J, e) = J, s._run(k, g, TOL); history.append(J)
             if progress: progress(it, J, 0.)
             if J0 and it > 8 and abs(J - J0) < 5e-4 * J: break
             dJ, dV = (c.even(c.back(v * (1 - solid))) for v in (-e * slope(z) / S * span, c.fill * dfill(z) * span)); x, guess = _update(np.maximum(x, 1e-3), dJ, dV, lambda v: amount(c.smooth(v)), volume, np.zeros(len(x), bool), .15, guess); x = c.even(x)

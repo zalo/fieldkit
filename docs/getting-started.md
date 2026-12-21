@@ -10,7 +10,7 @@ pip install "fieldkit[cad] @ git+https://github.com/zalo/fieldkit"
 
 This compiles the C++ core, which takes one to two minutes. Any C++20 compiler will do (g++ 11, clang 16 or newer). Without one, pip downloads [zig](https://ziglang.org) for the build and removes it afterwards, so nothing else has to be installed.
 
-Leave out `[cad]` if you do not need STEP files or build123d. With `[torch]`, designs turn into PyTorch modules.
+Leave out `[cad]` if you do not need STEP files or build123d. With `[torch]`, designs turn into PyTorch modules. With `[gpu]`, large stress studies and optimisations use the graphics card, through Vulkan, Metal or Direct3D 12.
 
 ## A first part
 
@@ -25,7 +25,7 @@ part = part.subtract(fk.cylinder(5, 30), round=1).named("Cooler")
 
 part.preview("cooler.png", cut="y")       # look inside
 print(part.measure())                     # volume, area, centroid, inertia, box, and an error estimate
-print(part.thickness()["min"])            # the thinnest wall
+print(part.thickness()["p1"])             # 99 % of the walls are at least this thick
 part.save("cooler.3mf")                   # opens in any slicer, and in fieldkit with its parameters
 ```
 

@@ -29,6 +29,7 @@ test('faces of a CAD part', { skip: !existsSync('web/public/designs/bracket.3mf'
   const r = fk.study(part, 'AlSi10Mg', { h: 3 }).fix('-z').load([part, [0, 1, 2, 3, 4, 5, 6]], { pressure: .1 }).solve({ check: false }); assert.ok(r.maxStress > 0 && r.deflection > 0)
 })
 test('mistakes are explained', () => {
+  assert.throws(() => fk.study(fk.box(10).union(fk.box(10).move(30)), 'PLA').fix('-x').load('+x', { force: [0, 0, -1] }).solve({ h: 1 }), /loose piece/)
   const b = fk.box(10); assert.throws(() => fk.study(b).load('+z', { force: [0, 0, 1] }).solve(), /not held anywhere/); assert.throws(() => fk.study(b).fix('-z', { axes: 'z' }).load('+z', { force: [0, 0, 1] }).solve(), /can still (move|turn)/); assert.throws(() => fk.study(b).fix('-z').solve(), /no load/)
   assert.throws(() => fk.study(b, 'unobtainium'), /unknown material/); assert.throws(() => fk.study(b).fix('down').load('+z', { pressure: 1 }).solve(), /not a side/); assert.throws(() => fk.study(b).fix(fk.box(1).move(50)).load('+z', { pressure: 1 }).solve(), /no surface/)
 })

@@ -104,3 +104,9 @@ def test_threads(tmp_path):
     code = "import fieldkit as fk\ns = fk.study(fk.box(30, 10, 10), 'PLA').fix('-x').load('+x', force=(0, 0, -10))\nprint(*[s.solve(h=1., check=False).deflection for _ in range(25)])"
     many = np.array(run(code, FIELDKIT_THREADS=str(3 * os.cpu_count())), float); one = np.array(run(code, FIELDKIT_THREADS="1"), float); assert np.allclose(many, one, rtol=1e-3)
     if hasattr(os, "sched_setaffinity"): e = {k: v for k, v in os.environ.items() if k != "FIELDKIT_THREADS"}; assert subprocess.run([sys.executable, "-c", "import os; os.sched_setaffinity(0, {min(os.sched_getaffinity(0))}); from fieldkit import native; print(native.L.fk_threads())"], capture_output=True, text=True, env=e, check=True).stdout.split() == ["1"]
+
+
+def test_a_load_on_a_loose_piece_is_an_error():
+    b = fk.box(10) | fk.box(10).move(30, 0, 0)
+    with pytest.raises(ValueError, match="loose piece"): fk.study(b, "PLA", h=1).fix("-x").load("+x", force=(0, 0, -1)).solve(check=False)
+    assert fk.study(b, "PLA", h=1).fix("-x").load("+z", force=(0, 0, -1)).solve(check=False).info["loose"] == 1   # half of it is still there

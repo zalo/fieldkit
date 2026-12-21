@@ -25,10 +25,11 @@ classifiers = [
 
 [project.optional-dependencies]
 cad = ["build123d>=0.15"]
+gpu = ["wgpu>=0.24"]
 torch = ["torch"]
 wasm = ["ziglang>=0.15"]
 test = ["pytest", "lib3mf", "lxml", "trimesh"]
-dev = ["fieldkit[cad,torch,wasm,test]"]
+dev = ["fieldkit[cad,gpu,torch,wasm,test]"]
 
 [project.urls]
 Homepage = "https://github.com/zalo/fieldkit"
@@ -42,6 +43,9 @@ fieldkit = "fieldkit.__main__:main"
 package-dir = { "" = "python" }
 packages = ["fieldkit", "cadsdf"]
 zip-safe = false
+
+[tool.setuptools.package-data]
+fieldkit = ["*.wgsl"]
 
 [tool.setuptools.dynamic]
 version = { attr = "fieldkit._version.version" }

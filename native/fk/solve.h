@@ -346,6 +346,10 @@ template <int C> struct Fem {
     }
     return true;
   }
+  // What is left to do on x: r . M r, about the square of its error in energy. work: x . rhs
+  double left(const std::vector<double>& x, double& work) {
+    auto& l = fine(); const size_t K = C * BN, nb = l.B.size(); std::vector<double> r(l.size()), part(nb); l.template apply<double>(x.data(), [&](size_t b, const double* o) { for (size_t i = 0; i < K; i++) { const size_t k = b * K + i; r[k] = l.live[b * BN + i % BN] ? rhs[k] - o[i] : 0; l.b[k] = (float)r[k]; } }); cycle(0); double e = 0; work = 0; for (size_t i = 0; i < r.size(); i++) { e += r[i] * l.x[i]; work += x[i] * rhs[i]; } return std::abs(e);
+  }
   template <class F> void eachPoints(const Cell& c, F&& f) { if (c.quad < 0) { auto& g = gauss(); f(g.x, g.y, g.z, g.w); } else { const Quad& p = fine().quads[c.quad]; f(p.x, p.y, p.z, p.w); if (p.w[8] > 0) f(p.x + 8, p.y + 8, p.z + 8, p.w + 8); } }
   // right side: forces at points
   void pointLoad(size_t n, const double* p, const double* f) { auto& l = fine(); rhs.resize(l.size(), 0.); for (size_t i = 0; i < n; i++) { double t[3]; int c[3]; if (locate(p + 3 * i, t, c) < 0) continue; double w[3][3]; for (int a = 0; a < 3; a++) { double r = 1 - t[a]; w[a][0] = r * r / 2; w[a][1] = .5 + t[a] * r; w[a][2] = t[a] * t[a] / 2; } for (int k = 0; k < 3; k++) for (int j = 0; j < 3; j++) for (int e = 0; e < 3; e++) { int X = c[0] + e, Y = c[1] + j, Z = c[2] + k, b = l.blockAt(X >> 3, Y >> 3, Z >> 3); if (b < 0) continue; for (int q = 0; q < C; q++) rhs[((size_t)b * C + q) * BN + ((Z & 7) * 8 + (Y & 7)) * 8 + (X & 7)] += w[0][e] * w[1][j] * w[2][k] * f[C * i + q]; } for (int q = 0; q < C; q++) gross += .01 * f[C * i + q] * f[C * i + q]; } }

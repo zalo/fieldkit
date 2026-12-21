@@ -23,7 +23,7 @@ const tray = box(40, 30, 12, { round: 2 }).shell(param('wall', 1.5)).union(gyroi
 const ripple = new Body(pos.z.sub(pos.x.mul(.5).sin()))
 ```
 
-JavaScript has the solids, booleans, blends, offsets, transforms, minimal surfaces and fields. `study`, `heat` and `effective` work as in Python, with options in an object: `fk.study(part, 'PLA').fix('-x').load('+x', { force: [0, 0, -50] }).solve({ h: 1 })`. Strut and Voronoi lattices, adaptive surfaces, patterns, optimisation, thickness, previews and STEP import are in Python only; files that use them open and edit normally. `js/library.js` is generated from the Python functions (`python -m fieldkit.library js/library.js`), and a test compares them.
+JavaScript has the solids, booleans, blends, offsets, transforms, minimal surfaces and fields. `study`, `heat` and `effective` work as in Python, with options in an object: `fk.study(part, 'PLA').fix('-x').load('+x', { force: [0, 0, -50] }).solve({ h: 1 })`. `await study.solveAsync({ h: 1 })` gives the same result from the graphics card through WebGPU, and from the processor where there is none; `device` hands it a device of your own. Strut and Voronoi lattices, adaptive surfaces, patterns, optimisation, thickness, previews and STEP import are in Python only; files that use them open and edit normally. `js/library.js` is generated from the Python functions (`python -m fieldkit.library js/library.js`), and a test compares them.
 
 ## Drawing on the GPU
 

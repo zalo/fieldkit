@@ -203,6 +203,47 @@ API void fk_fem_energy(FemAny* F, int a, const double* ea, int b, const double* 
 API double fk_fem_work(FemAny* F, int slot) { return F->with([&](auto& f) { double t = 0; for (size_t i = 0; i < f.rhs.size(); i++) t += f.rhs[i] * f.sol[slot][i]; return t; }); }
 API void fk_fem_thin(double v) { THIN = v; }
 
+// ---- The levels of the elasticity solver for a graphics card (js/shaders.js, js/solver.js, python/fieldkit/gpu.py). Vectors there are blocks of 512 nodes with three numbers each, in single precision.
+// Sizes of a level: blocks, cells, cut cells, springs, blocks with penalty, nodes, unknowns of the dense factor, cell x y z, volume of a cell, largest eigenvalue, materials
+// 0: it has to stay on the processor: heat conduction, a last level too large to invert, or a grid that repeats. Nothing holds that one, so its last level is all but singular, too much for single precision
+API int fk_gpu_levels(FemAny* F) { if (!F->a) return 0; auto& l = F->a->fine(); return F->a->L.back()->nd > 4500 || l.wrap[0] || l.wrap[1] || l.wrap[2] ? 0 : (int)F->a->L.size(); }
+API void fk_gpu_info(FemAny* F, int i, double* o) { auto& l = *F->a->L[i]; int g = 0; for (auto& b : l.B) g += b.ghost; o[0] = (double)l.B.size(); o[1] = (double)l.cells.size(); o[2] = (double)l.quads.size(); o[3] = (double)l.springs.size(); o[4] = g; o[5] = (double)l.active; o[6] = l.nd; o[7] = l.h[0]; o[8] = l.h[1]; o[9] = l.h[2]; o[10] = l.vol; o[11] = l.top; o[12] = (double)l.mats->size(); }
+// Blocks: 64 words. 0 up[8], 8 down[8], 16 c0, full end, c1, s0, s1, ghost index or -1, idle, 23 parent, 24 position in the parent, 25 springs that share a cell at most, 28 kids[27] (blocks of the finer level around 2 B)
+API void fk_gpu_level(FemAny* F, int i, int* blocks, u32* cells, float* quads, float* springs, float* ghost, float* dinv, float* mats) {
+  auto& f = *F->a; auto& l = *f.L[i]; const int nb = (int)l.B.size(); int gi = 0; auto miss = [](int v, int z) { return v < 0 ? z : v; };
+  for (int b = 0; b < nb; b++) {
+    auto& q = l.B[b]; int* o = blocks + 64 * b; memset(o, 0, 256); for (int k = 0; k < 8; k++) { o[k] = miss(q.up[k], nb); int d = q.down[k]; o[8 + k] = d < 0 || l.B[d].idle() ? nb : d; }
+    u32 at = q.c0; for (int pass = 0; pass < 2; pass++) { for (u32 c = q.c0; c < q.c1; c++) { const Cell& a = l.cells[c]; if ((a.quad >= 0) != (pass == 1)) continue; u32* w = cells + 4 * at++; w[0] = a.id; w[1] = a.mat; w[2] = a.quad < 0 ? 0 : a.quad; memcpy(w + 3, &a.scale, 4); } if (!pass) o[17] = at; } o[16] = q.c0; o[18] = q.c1; o[19] = q.s0; o[20] = q.s1; o[21] = q.ghost ? gi : -1; o[22] = q.idle();
+    if (q.ghost) { memcpy(ghost + (size_t)gi * 3 * BN, &l.ghost[(size_t)b * 3 * BN], 3 * BN * 4); gi++; }
+    if (i + 1 < (int)f.L.size()) { auto& c = *f.L[i + 1]; o[23] = c.blockAt(q.x >> 1, q.y >> 1, q.z >> 1); o[24] = (q.x & 1) | (q.y & 1) << 1 | (q.z & 1) << 2; }
+    if (i > 0) { auto& c = *f.L[i - 1]; const int z = (int)c.B.size(); for (int k = 0; k < 27; k++) { int X = q.x * 2 + k % 3 - 1, Y = q.y * 2 + k / 3 % 3 - 1, Z = q.z * 2 + k / 9 - 1; o[28 + k] = miss(c.blockAt(X, Y, Z), z); } }
+    int seen[BN] = {}; for (u32 s = q.s0; s < q.s1; s++) { const Spring& a = l.springs[s]; const Cell& c = l.cells[l.at[(size_t)b * BN + a.id]]; float* w = springs + 136 * (size_t)s; u32 h[4] = {a.id, c.mat, a.plain, (u32)seen[a.id]++}; o[25] = std::max(o[25], seen[a.id]); memcpy(w, h, 16); w[4] = a.trac; w[5] = c.scale; w[6] = a.plain ? 1.f : (float)l.grip(c); w[7] = 0; for (int p = 0; p < 8; p++) { float* v = w + 8 + 16 * p; v[0] = a.x[p]; v[1] = a.y[p]; v[2] = a.z[p]; for (int e = 0; e < 3; e++) { v[4 + e] = a.a[e][p]; v[8 + e] = a.a[3 + e][p]; v[12 + e] = a.n[e][p]; } } }
+    for (int n = 0; n < BN; n++) for (int e = 0; e < 6; e++) dinv[((size_t)b * BN + n) * 6 + e] = l.live[(size_t)b * BN + n] ? l.dinv[((size_t)b * 6 + e) * BN + n] : 0.f;
+  }
+  for (size_t q = 0; q < l.quads.size(); q++) for (int p = 0; p < 16; p++) { float* v = quads + (q * 16 + p) * 4; v[0] = l.quads[q].x[p]; v[1] = l.quads[q].y[p]; v[2] = l.quads[q].z[p]; v[3] = l.quads[q].w[p]; }
+  for (size_t m = 0; m < l.mats->size(); m++) for (int e = 0; e < 36; e++) mats[m * 36 + e] = (float)(*l.mats)[m][e];
+}
+// Inverse of the coarsest matrix, and the unknown of each number (block * 512 + node) * 3 + direction
+API void fk_gpu_coarse(FemAny* F, float* inv, u32* dof) {
+  auto& l = *F->a->L.back(); const int n = l.nd; for (size_t i = 0; i < l.dof.size(); i++) if (l.dof[i] >= 0) { size_t b = i / (3 * BN), r = i % (3 * BN); dof[l.dof[i]] = u32((b * BN + r % BN) * 3 + r / BN); }
+  std::vector<double> W((size_t)n * n, 0.);   // W = L^-1, lower
+  for (int i = 0; i < n; i++) { const double* c = &l.chol[(size_t)i * n]; double* w = &W[(size_t)i * n]; for (int k = 0; k < i; k++) { const double v = c[k]; const double* q = &W[(size_t)k * n]; for (int j = 0; j <= k; j++) w[j] -= v * q[j]; } const double d = 1 / c[i]; for (int j = 0; j < i; j++) w[j] *= d; w[i] = d; }
+  std::vector<double> R((size_t)n * n, 0.); for (int k = 0; k < n; k++) { const double* q = &W[(size_t)k * n]; for (int i = 0; i <= k; i++) { const double v = q[i]; double* r = &R[(size_t)i * n]; for (int j = 0; j <= i; j++) r[j] += v * q[j]; } }
+  for (int i = 0; i < n; i++) for (int j = 0; j <= i; j++) inv[(size_t)i * n + j] = inv[(size_t)j * n + i] = (float)R[(size_t)i * n + j];
+}
+// Numbers in a vector, and the right side
+API u64 fk_gpu_size(FemAny* F) { return F->a ? F->a->fine().size() : 0; }
+API void fk_gpu_rhs(FemAny* F, float* o) { auto& f = *F->a; auto& l = f.fine(); f.rhs.resize(l.size(), 0.); for (size_t b = 0; b < l.B.size(); b++) for (int i = 0; i < BN; i++) for (int c = 0; c < 3; c++) o[(b * BN + i) * 3 + c] = l.live[b * BN + i] ? (float)f.rhs[(b * 3 + c) * BN + i] : 0.f; }
+// The last solution as a first guess for the right side b -> work of the loads on it, or 0 if there is none
+API double fk_gpu_guess(FemAny* F, int slot, const float* b, float* o) { auto& f = *F->a; auto& l = f.fine(); if ((int)f.sol.size() <= slot || f.sol[slot].size() != l.size()) return 0; auto& s = f.sol[slot]; double t = 0; for (size_t q = 0; q < l.B.size(); q++) for (int i = 0; i < BN; i++) for (int c = 0; c < 3; c++) { const size_t k = (q * BN + i) * 3 + c; const double v = s[(q * 3 + c) * BN + i]; o[k] = (float)v; t += v * b[k]; } return t; }
+// Takes a solution, which comes as a sum of parts: part 0 starts it. 0: it holds numbers that are not finite and was reset to zero
+API int fk_gpu_set(FemAny* F, int slot, const float* x, int part, int steps, double error) {
+  auto& f = *F->a; auto& l = f.fine(); if ((int)f.sol.size() <= slot) f.sol.resize(slot + 1); auto& s = f.sol[slot]; if (!part || s.size() != l.size()) s.assign(l.size(), 0.); f.fitOf = nullptr; f.st.its = steps; f.st.error = error; bool good = true;
+  for (size_t b = 0; b < l.B.size(); b++) for (int i = 0; i < BN; i++) if (l.live[b * BN + i]) for (int c = 0; c < 3; c++) { double& v = s[(b * 3 + c) * BN + i]; v += x[(b * BN + i) * 3 + c]; good &= std::isfinite(v); } if (!good) s.assign(l.size(), 0.); return good;
+}
+// Is this the solution? Residual and error in double precision, by the operator of the processor, for the right side as it is now. o: error in energy, the work of the loads
+API int fk_gpu_check(FemAny* F, int slot, double tol, double* o) { auto& f = *F->a; double w = 0; const double e = f.left(f.sol[slot], w); if (o) o[0] = w > 0 ? std::sqrt(e / w) : 0, o[1] = w; return e <= 25 * tol * tol * w; }   // the steps end when the last five gained less than tol, which leaves up to a few times that
+
 #ifndef __wasm__
 // Volume meshes for other programs, and the search for triangles that cross each other
 #include "tets.h"

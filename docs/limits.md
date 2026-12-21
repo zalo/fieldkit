@@ -13,6 +13,7 @@
 |---|---|
 | Linux, x86-64 | developed and used here; all tests, including the GPU tests |
 | Linux on ARM, macOS, Windows | the core compiles for them. The [tests on GitHub](https://github.com/zalo/fieldkit/actions) install and test fieldkit on each; nobody has used it there for real work yet |
+| Studies on a graphics card | an NVIDIA RTX 4090 and the graphics unit of a Ryzen processor, both on Linux through Vulkan, and Chrome with WebGPU. Not tried on Windows, on a Mac or on a phone |
 | Browsers | desktop Chrome with WebGPU, and Safari on an iPhone for some of the samples |
 
 No part designed with fieldkit has been printed and load-tested by its authors. The checks for [printing without supports](printing.md) judge the geometry only. The solvers were compared with textbook solutions and published measurements of others, see [Simulation](simulation.md).

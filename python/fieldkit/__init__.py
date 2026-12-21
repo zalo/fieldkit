@@ -32,6 +32,7 @@ from .tets import fea_mesh, SolidMesh
 from .joints import split, swing
 from .fluids import flow, permeability, Fluid, FLUIDS
 from .optimize import topology, grade
+from .gpu import use_gpu, graphics
 from .mesh import Mesh
 from .native import FieldkitError
 

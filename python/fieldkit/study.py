@@ -11,6 +11,7 @@ Units: mm, N, MPa, g/cm3, W, K. Small deflections of elastic material only: no y
 import ctypes as C, math, warnings
 from dataclasses import dataclass, field as _f, replace
 import numpy as np
+from . import gpu
 from . import native as N
 from . import graph as G
 from .body import Body, body
@@ -59,12 +60,13 @@ def stress_colour(t):
 
 class Grid:
     """The compiled equations of one body on one grid (a handle of the C++ core)."""
+    on, ready = None, ()   # solver of the last solution; slots that gpu.solve has filled for the loads that come next
     def __init__(s, tape, comps, lo, h, blocks, wrap=(0, 0, 0)):
         s.c, s.lo, s.h = comps, np.array(lo, float), np.broadcast_to(np.asarray(h, float), 3).copy(); n, w = np.array(blocks, "i4"), np.array(wrap, "i4"); s.tape = tape; s.p = P(N.check(L.fk_fem_new(tape.h, comps, N.ptr(n), N.ptr(w), N.ptr(s.lo), N.ptr(s.h), 0)))
     def __del__(s):
         if getattr(s, "p", None): L.fk_fem_free(s.p); s.p = None
     @property
-    def info(s): o = np.zeros(10); L.fk_fem_info(s.p, N.ptr(o)); return {"cells": int(o[0]), "cut": int(o[1]), "volume": o[2], "nodes": int(o[3]), "levels": int(o[4]), "steps": int(o[5]), "error": o[6], "loose": int(o[7]), "loose_volume": o[8]}
+    def info(s): o = np.zeros(10); L.fk_fem_info(s.p, N.ptr(o)); return {"cells": int(o[0]), "cut": int(o[1]), "volume": o[2], "nodes": int(o[3]), "levels": int(o[4]), "steps": int(o[5]), "error": o[6], "loose": int(o[7]), "loose_volume": o[8], "solver": s.on}
     def materials(s, m): a = np.ascontiguousarray(m, float).reshape(len(m), -1); L.fk_fem_materials(s.p, len(a), N.ptr(a))
     def cells(s): n = s.info["cells"]; c, f = np.empty((n, 3), "f4"), np.empty(n, "f4"); L.fk_fem_cells(s.p, N.ptr(c), N.ptr(f)); return c, f
     def assign(s, scale=None, mat=None): a, b = None if scale is None else np.ascontiguousarray(scale, "f4"), None if mat is None else np.ascontiguousarray(mat, "u2"); L.fk_fem_assign(s.p, None if a is None else N.ptr(a), None if b is None else N.ptr(b))
@@ -84,8 +86,12 @@ class Grid:
         if len(given) == 1: return f - r.sum(0)
         from scipy.spatial import cKDTree
         w = np.stack([np.maximum(cKDTree(q).query(p)[0], .1 * s.h.min()) if len(q) else np.full(len(p), np.inf) for q in where]); w = (w.min(0) / w) ** 4; return f - (w / w.sum(0)) @ r
+    def rhs(s): """The right side as it is now, for gpu.solve"""; o = np.empty(int(L.fk_gpu_size(s.p)), "f4"); L.fk_gpu_rhs(s.p, N.ptr(o)); return o
     def solve(s, slot=0, tol=1e-4, most=1000):
-        N.check(L.fk_fem_solve(s.p, slot, D(tol), most)); q = s.info
+        ready, s.ready = slot in s.ready, [i for i in s.ready if i != slot]
+        for go in (lambda: ready, lambda: s.c == 3 and gpu.wanted(s.info["cells"]) and gpu.solve(s, [s.rhs()], slot, tol, most) is not None):
+            if go() and L.fk_gpu_check(s.p, slot, D(tol), None): s.on = gpu.graphics(); return
+        s.on = "CPU"; N.check(L.fk_fem_solve(s.p, slot, D(tol), most)); q = s.info
         if q["steps"] >= most and q["error"] > tol: warnings.warn(f"the solver stopped after {most} steps with an error of about {q['error']:.1e} in energy; {tol:.0e} was asked for", stacklevel=4)
     def work(s, slot=0): return L.fk_fem_work(s.p, slot)
     def eval(s, slot, points): p = np.ascontiguousarray(points, float).reshape(-1, 3); v, g = np.empty((len(p), s.c)), np.empty((len(p), s.c, 3)); L.fk_fem_eval(s.p, slot, U64(len(p)), N.ptr(p), N.ptr(v), N.ptr(g)); return v, g
@@ -158,7 +164,7 @@ class _Base:
         m = k.pick(w)
         if not m.any(): raise ValueError(f"no surface of the part lies in {_name(w)}; it may have been cut away")
         return m
-    _cell = 1., 1., 1.   # proportions of a cell
+    _cell, _slot = (1., 1., 1.), 0   # proportions of a cell; which of the solutions of a grid is this one's
     def _open(s, h, comps, matrices):
         k = s._surface(h); size = np.maximum(k.hi - k.lo, 1e-9); n = np.maximum(1, np.ceil(size / (h * np.asarray(s._cell)) - 1e-3)).astype(int); H = size / n; g = Grid(s.body.tape(s.engine), comps, k.lo, H, -(-n // 8)); g.materials(matrices)
         if len(s.parts) > 1 or s.scale is not None:
@@ -249,10 +255,12 @@ class Study(_Base):
         k, g, near = s._prepare(h)
         for again in (False, True):
             total, touched = s._rhs(k, g)
-            try: g.solve(0, tol); break
+            try: g.solve(s._slot, tol); break
             except N.FieldkitError:
                 if again: raise
                 L.fk_fem_thin(D(2)); g.build(); L.fk_fem_thin(D(.6))   # springs alone at the supports: a little softer, but always solvable
+        for l, p in zip([l for l in s.loads if l[0] == "surface"], touched):
+            if not np.isfinite(g.eval(s._slot, p)[0]).any(): raise ValueError(f"the load on {_name(l[1])} acts on a loose piece that no support holds: the part is not connected there")
         return k, g, near, total, touched
     def solve(s, h=None, check=True, tol=1e-4):
         """h: cell size in mm (default: about 2.5 cells through a typical wall). check: also solve on cells 1.5 times as large and report how much the answers differ."""
@@ -282,9 +290,9 @@ class Result(_Fields):
         ok = np.isfinite(vm); s._vm = np.where(ok, vm, 0); d = np.where(ok, np.linalg.norm(np.nan_to_num(u), axis=1), 0); i = int(np.argmax(d)); s.deflection, s.deflection_at = float(d[i]), skin.p[i].tolist()
         i = int(np.argmax(s._vm)); s.max_stress, s.max_stress_at = float(s._vm[i]), skin.p[i].tolist()
         from scipy.spatial import cKDTree
-        away = cKDTree(np.concatenate(near + touched)).query(skin.p, distance_upper_bound=2.5 * h)[0] > 2 * h; away &= ok; j = int(np.argmax(np.where(away, s._vm, -1))) if away.any() else i; s.free_stress, s.free_stress_at = float(s._vm[j]), skin.p[j].tolist()
-        o = np.argsort(s._vm); c = np.cumsum(skin.a[o]); s.p99 = float(s._vm[o][min(len(o) - 1, int(np.searchsorted(c, .99 * c[-1])))]); s.energy = grid.work() / 2; s.applied = total
-        s.reactions = list(grid.reactions([None if q[2] is None else np.c_[q[2], np.zeros((3, 3))] for q in study.supports], near)); s.mass = (s.info["volume"] - s.info["loose_volume"]) * study.material.density * 1e-3 if len(study.parts) == 1 else s._mass()
+        away = cKDTree(np.concatenate(near + touched)).query(skin.p, distance_upper_bound=2.5 * h, workers=-1)[0] > 2 * h; away &= ok; j = int(np.argmax(np.where(away, s._vm, -1))) if away.any() else i; s.free_stress, s.free_stress_at = float(s._vm[j]), skin.p[j].tolist()
+        o = np.argsort(s._vm); c = np.cumsum(skin.a[o]); s.p99 = float(s._vm[o][min(len(o) - 1, int(np.searchsorted(c, .99 * c[-1])))]); s.energy = grid.work(study._slot) / 2; s.applied = total
+        s.reactions = list(grid.reactions([None if q[2] is None else np.c_[q[2], np.zeros((3, 3))] for q in study.supports], near, study._slot)); s.mass = (s.info["volume"] - s.info["loose_volume"]) * study.material.density * 1e-3 if len(study.parts) == 1 else s._mass()
         a = [m.strength for _, m in study.parts]; s.safety = min(a) / s.max_stress if all(a) and s.max_stress > 0 else None
     def _mass(s): c, f = s.grid.cells(); return float(sum((f * s.study._which(c, i)).sum() * m.density for i, (_, m) in enumerate(s.study.parts)) * np.prod(s.grid.h) * 1e-3)
     def _thermal(s, p):
@@ -293,9 +301,9 @@ class Result(_Fields):
             if l[0] == "heat": t += float(l[1]) if isinstance(l[1], (int, float)) else Body(lift(l[1]), values=s.study.body.values)(p)
         return t
     def _at(s, p):
-        u, e = s.grid.eval(0, p)[0], s.grid.strain(0, p); q = s.study; hot = any(l[0] == "heat" for l in q.loads); T = s._thermal(p) if hot else None; S = np.empty_like(e)
+        q = s.study; u, e = s.grid.eval(q._slot, p)[0], s.grid.strain(q._slot, p); hot = any(l[0] == "heat" for l in q.loads); T = s._thermal(p) if hot else None; S = np.empty_like(e)
         for i, (_, m) in enumerate(q.parts):
-            k = np.ones(len(p), bool) if len(q.parts) == 1 else q._which(p, i); x = e[k] - (T[k][:, None] * m.expansion * np.array([1, 1, 1, 0, 0, 0]) if hot else 0); S[k] = x @ m.stiffness
+            k = slice(None) if len(q.parts) == 1 else q._which(p, i); x = e[k] - (T[k][:, None] * m.expansion * np.array([1, 1, 1, 0, 0, 0]) if hot else 0); S[k] = x @ m.stiffness
         if q.scale is not None: S *= np.maximum(Body(lift(q.scale), values=q.body.values)(p), 1e-6)[:, None]
         return u, S
     def at(s, points):

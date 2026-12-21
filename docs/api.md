@@ -21,6 +21,8 @@ fieldkit 0.1.0. Written by `tools/api_docs.py` from the docstrings: do not edit 
 * [Meshes for other FEA programs](#meshes-for-other-fea-programs)
 * [Flow](#flow)
 * [Shapes found by the solver](#shapes-found-by-the-solver)
+* [Hollow shapes](#hollow-shapes)
+* [Solving on a graphics card](#solving-on-a-graphics-card)
 * [Files](#files)
 * [Meshes](#meshes)
 * [Slices](#slices)
@@ -206,9 +208,9 @@ A solid. `field` is its graph value; `lo` and `hi` a box known to contain it (in
   Volume, area, centroid, inertia and box, with an error estimate from a second mesh of twice the cell size. Without h, cells get smaller until the volume
   changes by less than 1 %, at most three times: thin walls get lost in coarse ones.
 
-* **`.thickness`** `(samples=20000, engine=None)`
+* **`.thickness`** `(samples=20000, h=None, engine=None)`
 
-  Wall thickness through surface points, straight along the inward normal: smallest, 1 % and median values and where the smallest is.
+  Wall thickness through surface points, straight along the inward normal to a face within 45 degrees of parallel: smallest, 1 % and median values and where the smallest is. h: cell size of the mesh the points lie on (default: fine enough to show thin walls whole)
 
 * **`.clearance`** `(other, engine=None)`
 
@@ -1318,29 +1320,46 @@ See fk.topology
 
   Start another load case: the loads that follow act on their own, not together with those before. weight: its share in the goal.
 
-* **`.solve`** `(volume=0.3, h=None, member=None, symmetry=None, extrude=None, printed=None, angle=45.0, steps=80, detail=1.0, progress=None)`
+* **`.solve`** `(volume=None, h=None, member=None, symmetry=None, extrude=None, printed=None, angle=45.0, steps=None, detail=1.0, progress=None, mass=None, gradual=None, start=None, grow=None)`
 
   The stiffest shape with a given amount of material.
 
   ```text
-  volume    share of the space that is filled, between 0 and 1
-  h         cell size in mm; default: about 200 thousand cells
+  volume    share of the space that is filled, between 0 and 1; default .3
+  mass      the amount in grams instead
+  h         cell size in mm; default: about 200 thousand cells. Several sizes, such as (6, 4, 3), from coarse to fine: every search looks only around the shape before it, so thin
+            struts in a large space stay affordable
   member    thickness in mm that bars should have at least, roughly; default and least: 2.5 cells
   symmetry  "x", "xy" ...: mirrored about the middle of the space
   extrude   "z": the same cross-section all along that direction
   printed   "+z": layers grow in this direction and nothing hangs over by more than `angle`, so it prints without supports. Regions under load and those to keep
             stay as they are; if they hang in the air, material grows below them
   angle     how far a surface may lean out from upright, in degrees, about; between 25 and 65
+  gradual   begin with far more material and take it away step by step. Slower, but long struts survive; default: below 8 % of the space
+  start     go on from this result or body, for example from a file; the search stays within `grow` mm of it (default: five cells, and room for a new bar)
+  steps     how many steps at most; default 80, 180 when gradual, 90 from a start
   progress  function that is called with (step, work of the loads, share of undecided cells)
   ```
 
 ### `TopologyResult`
 
-body: the finished shape. density: field from 0 (empty) to 1 (full). history: work of the loads after every step (N mm). volume: share of the space.
+body: the finished shape. shape: the same before it is cut to its space, for round edges there: r.shape.intersect(space, round=2). density: field from 0 (empty) to 1 (full). history: work of the loads after every step (N mm). volume: share of the space.
 
 * **`.check`** `(h=None, **k)`
 
   Studies of the finished part, with everything it was designed for: a Result, or one for each load case.
+
+* **`.hollow`** `(wall, stress=None, most=None, holes=3.0, rounds=3, h=None, body=None)`
+
+  The same shape with a hollow inside: much stiffer than solid bars of the same weight, so search with two or three times the weight, and a `member` well above two walls. -> Hollow
+
+  ```text
+  wall    thickness in mm. What is kept, and the material behind the surfaces that carry loads and supports, stays solid
+  stress  MPa: where any load case has more than this, the wall gets thicker inwards, up to `most` mm in all (default: 3 walls), in as many rounds as `rounds`
+  holes   diameter in mm of drain holes, for powder or resin. Every hollow space gets at least two, far apart, where the stress is low, and is filled if none fits; 0: sealed
+  h       cell size of the studies in mm; default: one and a half walls
+  body    the outside, for example with rounded edges: r.shape.intersect(space, round=2); default: r.body
+  ```
 
 ### `Grade`
 
@@ -1371,6 +1390,35 @@ body: the lattice within the space, with its skin. size: field of wall or strut 
 * **`.check`** `(h=None, **k)`
 
   Studies of the finished part, with everything it was designed for: a Result, or one for each load case.
+
+## Hollow shapes
+
+### `Hollow`
+
+body: the finished part. core: the hollow space alone. mass (g). peak: highest stress of all load cases, away from supports and loads (MPa), and stress: the same as a field.
+spaces: volume of every hollow space (mm3). holes: (point, outward direction) of every drain hole. history: (mass, peak) after every round.
+
+* **`.check`** `(h=None, **k)`
+
+  Studies of the finished part, with everything it was designed for: a Result, or one for each load case.
+
+## Solving on a graphics card
+
+### `use_gpu`
+
+```text
+fk.use_gpu(on=None)
+```
+
+Whether studies and optimisations use the graphics card. None: from about 150 thousand cells (30 thousand in an optimisation, or once the card is running), if it is a separate card or an Apple chip. True: always, also on an integrated chip. False: never. The environment variable FIELDKIT_GPU=0 or 1 does the same.
+
+### `graphics`
+
+```text
+fk.graphics()
+```
+
+Name of the graphics card that studies can use, or None
 
 ## Files
 

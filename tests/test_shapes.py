@@ -74,3 +74,10 @@ def test_errors_are_clear():
 @pytest.mark.parametrize("h", [.1, .12, .25, 1.])
 def test_edges_on_the_sampling_grid(h):   # the mesher simplifies the graph per block; gradients at its border must not see the difference
     b = fk.polygon([(0, 0), (10, 0), (10, 3), (4, 3), (4, 9), (0, 9)]).extrude(5) | fk.box(3).move(20, 0, 0); m = b.mesh(h); assert np.abs(b(m.verts)).max() < 1e-4 and m.volume == pytest.approx(297, rel=1e-4)
+
+
+def test_thin_walls_of_a_large_part():
+    """Half a millimetre in a part of 800 mm: the thickness is right, sharp edges do not count as walls, and the picture has no holes"""
+    b = fk.box(800, 500, 300, round=20).shell(.5); t = b.thickness(4000); assert t["min"] == pytest.approx(.5, abs=.01) and t["median"] == pytest.approx(.5, abs=.01)
+    wedge = fk.polygon([(0, 0), (40, 0), (0, 40)]).extrude(20); assert wedge.thickness(4000)["min"] > 15
+    tube = fk.cylinder(20, 800).rotate(90, "y") - fk.cylinder(19.3, 900).rotate(90, "y"); dark = lambda **k: float((np.asarray(tube.preview(views=("front",), **k).convert("L")) < 225).mean()); assert dark() == pytest.approx(dark(h=.6), rel=.03)

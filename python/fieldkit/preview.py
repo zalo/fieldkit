@@ -28,8 +28,11 @@ def sheet(b, views=("iso", "front", "top", "right"), size=480, h=None, cut=None,
         f = lift(field); 
         if range is None: m = b.mesh(h, engine=engine); v = b._with(field=f, values=b.values)(m.verts[np.random.default_rng(0).integers(0, len(m.verts), 20000)]); range = (float(np.nanquantile(v, .005)), float(np.nanquantile(v, .995)))
         b = b.color(colormap((f - range[0]) / max(range[1] - range[0], 1e-9)))
+    if h is None:   # smaller cells where thin walls would look torn or full of holes
+        ex = b.extent(engine); m = b._settled(min(float((ex[1] - ex[0]).max()) / 220, b._cell or 1e9), engine, 1.5e6)[0]; h = m.h
+        if not b._cell: w = float(np.quantile(b._through(m, 3000, engine)[1], .05)); h = min(h, max(.7 * w, h * (len(m.tris) / 2e6) ** .5)) if w < h else h
     if cut is not None: b, c = _cut(b, cut); b = b.color(c)
-    ex = b.extent(engine); h = h or float((ex[1] - ex[0]).max()) / 220; m = b.mesh(h, engine=engine); lo, hi = m.verts.min(0).astype(float), m.verts.max(0).astype(float); c = (lo + hi) / 2; T = b.tape(engine); half = 0; Ms = []
+    m = b.mesh(h, engine=engine); lo, hi = m.verts.min(0).astype(float), m.verts.max(0).astype(float); c = (lo + hi) / 2; T = b.tape(engine); half = 0; Ms = []
     for v in views: M = _view(*(VIEWS[v] if isinstance(v, str) else (v, (0, 0, 1) if abs(v[2]) < .999 * np.linalg.norm(v) else (0, 1, 0)))); q = (m.verts - c) @ M.T; Ms.append(M); half = max(half, float(np.abs(q[:, :2]).max()))
     half *= 1.12; n = len(views); W = 1 if n == 1 else 2 if n <= 4 else 3; H = -(-n // W); top = 0; out = Image.new("RGB", (W * size, H * size + 26), PAPER); d = ImageDraw.Draw(out); fo = _font(13)
     for k, (v, M) in enumerate(zip(views, Ms)):

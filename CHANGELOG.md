@@ -11,8 +11,12 @@ First public version.
 * Lattices: minimal surfaces, struts, honeycombs, Voronoi and adaptive surfaces, cells that follow one or several CAD faces, openings and ribs on any surface, fibres along free directions, spoked hinges and auxetic sheets.
 * Zones of different density, wall or colour inside one lattice.
 * Studies: stress, heat, effective stiffness, air and liquid flow, topology optimisation, grading by load.
+* Stress studies and topology optimisation on a graphics card, in Python with `pip install "fieldkit[gpu]"` and in the browser with `solveAsync`. Every result from the card is checked in double precision by the processor.
+* Topology optimisation of long, thin members in a large space: from coarse to fine cells (`h=(5, 3)`), slowly from much material to little (`gradual`), and onwards from an earlier shape (`start`). `hollow` turns the members into tubes with drain holes and walls sized by stress.
+* A load on a piece that no support holds is an error. Before, its result was left out without a word.
 * Tetrahedral meshes for Netgen, Gmsh, CalculiX, Abaqus, Nastran and ParaView, checked for gaps and crossings, and export of complete load cases.
 * Checks: thickness, loose pieces and thin necks, and what a filament printer cannot print without supports; foams that carry themselves while they grow.
 * Large parts split into prints with matching seams.
+* `thickness` finds thin walls in large parts, and `preview` draws them whole. Before, walls thinner than half a cell of the preview were passed over.
 * 3MF files that hold mesh, design and STEP files; export of STL, faceted STEP and slices.
 * The same core in the browser, and a viewer that draws designs with WebGPU without meshing them.

@@ -1,2 +1,3 @@
 include LICENSE THIRD_PARTY.md CHANGELOG.md README.md setup.py native/make.py
+recursive-include python/fieldkit *.wgsl
 recursive-include native *.h *.c *.cpp COPYING README.fieldkit

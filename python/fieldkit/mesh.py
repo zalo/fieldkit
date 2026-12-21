@@ -23,6 +23,7 @@ class Mesh:
     def crumbs(s):
         """How many specks smaller than one cell there are. More than a few mean that some walls are thinner than the cells, so that the mesh is torn."""
         return N.counts(s.verts, s.tris, (s.h or 0) ** 3)[1]
+    def _volume(s): f = s.verts[s.tris].astype(float) - s.verts[:1]; return float(np.einsum("ij,ij->", f[:, 0], np.cross(f[:, 1], f[:, 2])) / 6) or 1e-30
     def _state(s): return N.counts(s.verts, s.tris, (s.h or 0) ** 3)
     def shells(s):
         """The separate solids, largest first: rows of volume, centre, low and high corner; and the number of the solid of each vertex, -1 for the walls of hollows"""

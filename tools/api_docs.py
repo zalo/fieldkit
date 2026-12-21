@@ -14,10 +14,10 @@ GROUPS = [   # module, heading, sentence
     ("connect", "Loose pieces and thin necks", ""), ("printing", "Checks for printing without supports", "These judge the geometry. Nothing was printed to confirm them."), ("foam", "Foams that carry themselves", ""),
     ("shapes", "Solids and profiles", ""), ("cad", "Imported and attached geometry", ""), ("lattice", "Lattices", ""), ("conform", "Cells that follow faces", ""), ("pattern", "Openings and ribs on surfaces", ""),
     ("stochastic", "Voronoi lattices", ""), ("adaptive", "Adaptive minimal surfaces", ""), ("phasor", "Cells and fibres along free directions", ""), ("sweep", "Sweeps", ""), ("points", "Fields from data", ""),
-    ("joints", "Prints in several parts and moving parts", ""), ("study", "Stress, heat and stiffness", ""), ("tets", "Meshes for other FEA programs", ""), ("fluids", "Flow", ""), ("optimize", "Shapes found by the solver", ""), ("file", "Files", ""), ("mesh", "Meshes", ""),
+    ("joints", "Prints in several parts and moving parts", ""), ("study", "Stress, heat and stiffness", ""), ("tets", "Meshes for other FEA programs", ""), ("fluids", "Flow", ""), ("optimize", "Shapes found by the solver", ""), ("hollow", "Hollow shapes", ""), ("gpu", "Solving on a graphics card", ""), ("file", "Files", ""), ("mesh", "Meshes", ""),
     ("slices", "Slices", ""), ("graph", "The graph", "Values, functions and nodes. Most designs need only `param`, `where` and arithmetic on `pos`."), ("native", "Errors", ""),
 ]
-EXTRA = {"connect": ["Connections"], "slices": ["Slices"], "tets": ["SolidMesh"], "study": ["Study", "Result", "Heat", "HeatResult", "Effective"], "joints": ["Split"], "fluids": ["Flow", "FlowResult"], "optimize": ["Topology", "TopologyResult", "Grade", "GradeResult"]}   # classes that calls return
+EXTRA = {"connect": ["Connections"], "slices": ["Slices"], "tets": ["SolidMesh"], "study": ["Study", "Result", "Heat", "HeatResult", "Effective"], "joints": ["Split"], "fluids": ["Flow", "FlowResult"], "optimize": ["Topology", "TopologyResult", "Grade", "GradeResult"], "hollow": ["Hollow"]}   # classes that calls return
 OPS = {"__call__": "()", "__or__": "|", "__and__": "&", "__sub__": "-", "__invert__": "~"}
 
 

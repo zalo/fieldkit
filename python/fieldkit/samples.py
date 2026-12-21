@@ -30,4 +30,5 @@ def distances(v, lo, hi, cell, step, limit=None, rounds=40, bits=13, name="shape
     P = grid(lo, hi, step); f = N.Source.mesh(fair(m.verts, m.tris, rounds), m.tris); q = P.reshape(-1, 3); known = None
     if near is None: D = f(q).reshape(P.shape[:3])
     else: k = near(q) < 2 * step; D = np.zeros(len(q), "f4"); D[k] = f(q[k]); known = k.reshape(P.shape[:3]); D = D.reshape(known.shape)   # 0 further out: never more than the true distance, and it takes no space in files
-    D = D if limit is None else np.clip(D, -limit, limit); return volume(D[..., None], lo, hi, name, bits=[bits], sure=known)[0], D
+    if limit is not None: D = np.clip(D, -limit, limit); known = np.abs(D) < 4 * step if known is None else known   # further out a coarser number does, and makes the file much smaller
+    return volume(D[..., None], lo, hi, name, bits=[bits], sure=known)[0], D

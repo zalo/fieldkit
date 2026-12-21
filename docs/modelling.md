@@ -109,7 +109,7 @@ part.save("sized_by_stress.3mf")
 ## Checking a part without a screen
 
 * `part.measure(h)`: volume, area, centroid, inertia, box, with `error` from a second mesh of twice the cell size.
-* `part.thickness()`: smallest, 1 % and median wall, and where the smallest is.
+* `part.thickness()`: smallest, 1 % and median wall, and where the smallest is. Where a lattice is cut off, slivers are real but do not matter: judge by the 1 % value, `["p1"]`.
 * `part.clearance(other)`: smallest gap, negative for overlap.
 * `part.section("z", at)`: area and picture of a slice. `part.preview(path, cut="y", field=..., range=...)`: pictures with a scale bar and dimensions.
 * `part(points)`, `part.normals(points)`, `part.box()`.

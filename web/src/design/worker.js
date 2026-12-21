@@ -26,6 +26,8 @@ const buffers = o => { const r = new Set(), go = v => { if (ArrayBuffer.isView(v
 /** The mesh that came with the file, as long as nothing has changed */
 const given = b => { const n = b.field.node; return b.stored ?? (n.op === 'mesh' && n.args[0] === fk.pos ? n.args[1].node.attrs.value : null) }
 const long = v => { const [lo, hi] = box(v); return Math.max(...hi.map((x, k) => x - lo[k])) }
+/** With the cells that suited the body when it was saved, or larger ones where a parameter has made it too big for that */
+const finest = (b, most) => { for (let h = b.cell; ; h *= 1.4) try { return b.mesh({ h: Math.min(h, most) }) } catch (e) { if (!/larger cells/.test(e.message) || h >= most) throw e } }
 /** Size of the cells to start with for a level of detail. The cells that the file was made with are fine enough for its walls. */
 const cell = (b, i, cells) => { const c = b.cell, L = h0[i]; if (!c) return L / cells; return cells === 100 ? c : cells > 100 ? c * (cells > 200 ? .64 : .8) : c < .95 * L / 200 ? 1.4 * c : L / cells }
 /** What the page says about the pieces of a body */
@@ -42,9 +44,9 @@ const run = {
   },
   /** what the GPU needs to draw all bodies as one field; names: the parameters in the order it wants them */
   view({ shape, values }) { if (values) D.set(values); all = whole(); return { ...all.view(spans, shape), names: all.tape().info.params.map(p => p.name) } },
-  set({ values, cells, final, draw }) { D.set(values); return D.bodies.map((b, i) => { try { const h = h0[i] / cells, fine = b.cell && b.cell < h; return fine && final && !draw ? shown(b, b.mesh({ h: b.cell }), true) : shown(b, b.mesh({ h }), final && !fine, draw) } catch (e) { if (e instanceof RangeError) return { error: e.message }; throw e } }) },
+  set({ values, cells, final, draw }) { D.set(values); return D.bodies.map((b, i) => { try { const h = h0[i] / cells, fine = b.cell && b.cell < h; return fine && final && !draw ? shown(b, finest(b, h), true) : shown(b, b.mesh({ h }), final && !fine, draw) } catch (e) { if (e instanceof RangeError) return { error: e.message }; throw e } }) },
   /** Volume, area and centre of every body, with the cells that the file was made with: thin walls get lost in the coarser ones that are drawn */
-  mass() { return D.bodies.map(b => fk.mass(b.mesh(b.cell ? { h: b.cell } : {}))) },
+  mass() { return D.bodies.map((b, i) => fk.mass(b.cell ? finest(b, h0[i] / 100) : b.mesh({}))) },
   /** Distances of the union of all bodies on a plane: n x n values over [u0, u1] x [v0, v1]. */
   slice({ axis, at, u, v, n }) { const p = new Float32Array(3 * n * n), a = (axis + 1) % 3, b = (axis + 2) % 3; for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 3) { p[k + axis] = at; p[k + a] = u[0] + (u[1] - u[0]) * (i + .5) / n; p[k + b] = v[0] + (v[1] - v[0]) * (j + .5) / n } let r; for (const q of D.bodies) { const d = q.distance(p); if (!r) r = d; else for (let i = 0; i < r.length; i++) if (d[i] < r[i]) r[i] = d[i] } return r },
   /** Material straight behind a surface point. */

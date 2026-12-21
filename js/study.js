@@ -5,6 +5,7 @@ import { Fem, FieldkitError, Leaf, Leaves, Tape, femThin } from './core.js'
 import { Value, add, clamp, fn, lift, mix, mul, params } from './graph.js'
 import { Body, Source, body } from './design.js'
 import { sampled } from './data.js'
+import { graphics, solveOn } from './solver.js'
 
 const VOIGT = [[0, 0], [1, 1], [2, 2], [1, 2], [0, 2], [0, 1]], each = f => [0, 1, 2].map(f), num = v => typeof v === 'number', dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const pickRows = (a, w, mask) => { let n = 0; for (const m of mask) n += m; const r = new Float64Array(n * w); for (let i = 0, k = 0; i < mask.length; i++) if (mask[i]) { for (let c = 0; c < w; c++) r[k * w + c] = a[i * w + c]; k++ } return r }, sum = a => { let t = 0; for (const x of a) t += x; return t }
@@ -130,21 +131,32 @@ export class Study extends Base {
     this.supports.forEach((s, i) => { if (s.move) g.move(i, s.move.flatMap(x => [x, 0, 0, 0])) }); if (!this.loads.length && this.supports.every(s => !s.move)) throw new RangeError('there is no load; call load(), gravity(), spin() or heat()'); return [total, touched]
   }
   _solve(h, tol) {
-    const [k, g, near] = this._prepare(h); let r = this._rhs(k, g); try { g.solve(0, tol) } catch (e) { if (!(e instanceof FieldkitError)) throw e; femThin(2); try { g.build() } finally { femThin(.6) } r = this._rhs(k, g); g.solve(0, tol) }   // springs alone at the supports: a little softer, but always solvable
-    return [k, g, near, ...r]
+    const [k, g, near] = this._prepare(h), r = this._rhs(k, g); g.device = 'CPU'; try { g.solve(0, tol) } catch (e) { return this._softer(e, h, tol) } return this._held(g, [k, g, near, ...r])
   }
+  /** Springs alone at the supports: a little softer, but always solvable */
+  _softer(e, h, tol) { if (!(e instanceof FieldkitError)) throw e; const [k, g, near] = this._prepare(h); femThin(2); try { g.build() } finally { femThin(.6) } const r = this._rhs(k, g); g.solve(0, tol); return this._held(g, [k, g, near, ...r]) }
+  async _solveOn(card, h, tol) {
+    const [k, g, near] = this._prepare(h), r = this._rhs(k, g); g.device = 'CPU'; try { if (await solveOn(card.device, g, [g.rhs(g.levels()[0]?.blocks * 1536 || 0)], { tol }) && g.proves(0, tol)) { g.device = card.name; return this._held(g, [k, g, near, ...r]) } } catch (e) { console.warn(`the graphics card did not solve this, so the processor does: ${e.message}`) }
+    try { g.solve(0, tol) } catch (e) { return this._softer(e, h, tol) } return this._held(g, [k, g, near, ...r])
+  }
+  /** A load on a piece that was left out would be lost without a word */
+  _held(g, r) { this.loads.filter(l => l.kind === 'surface').forEach((l, i) => { if (!g.eval(0, r[4][i]).some(Number.isFinite)) throw new RangeError(`the load on ${nameOf(l.where)} acts on a loose piece that no support holds: the part is not connected there`) }); return r }
   /** h: cell size in mm (default: about 2.5 cells through a typical wall). check: also solve on cells 1.5 times as large and report how much the answers differ. */
-  solve({ h = this.h, check = true, tol = 1e-4 } = {}) {
-    h ??= auto(this.body); const r = new Result(this, h, ...this._solve(h, tol)); if (check) try { const c = new Result(this, 1.5 * h, ...this._solve(1.5 * h, tol)); for (const q of ['maxStress', 'deflection']) r.error[q] = Math.abs(r[q] - c[q]) / Math.max(Math.abs(r[q]), 1e-30); r.growth = r.maxStress / Math.max(c.maxStress, 1e-30) - 1 } catch (e) { if (!(e instanceof FieldkitError || e instanceof RangeError)) throw e } return r
+  solve({ h = this.h, check = true, tol = 1e-4 } = {}) { h ??= auto(this.body); const r = new Result(this, h, ...this._solve(h, tol)); if (check) try { r._compare(new Result(this, 1.5 * h, ...this._solve(1.5 * h, tol))) } catch (e) { if (!usual(e)) throw e } return r }
+  /** The same on the graphics card, many times faster in a browser; without one, or where it fails, the processor takes over. device: a GPUDevice, false for the processor alone; default: a card of its own. */
+  async solveAsync({ h = this.h, check = true, tol = 1e-4, device } = {}) {
+    const card = device === false ? null : device ? { device, name: device.adapterInfo?.description || device.adapterInfo?.vendor || 'graphics card' } : await graphics(); if (!card) return this.solve({ h, check, tol })
+    h ??= auto(this.body); const r = new Result(this, h, ...await this._solveOn(card, h, tol)); if (check) try { r._compare(new Result(this, 1.5 * h, ...await this._solveOn(card, 1.5 * h, tol))) } catch (e) { if (!usual(e)) throw e } return r
   }
 }
+const usual = e => e instanceof FieldkitError || e instanceof RangeError
 
 class Fields { _field(f, ch, name, step = this.h) { const t = this.study.body.tape(), k = t.info.outputs; return sampled(f, ch, this.skin.lo, this.skin.hi, step, name, (p, s) => { const d = t.eval(p); return Uint8Array.from({ length: p.length / 3 }, (_, i) => +(d[k * i] < 1.8 * s)) }) } }
 
 /** What a study found: maxStress, freeStress (away from supports and loads), p99, deflection, safety, mass, reactions, energy, error; stress and displacement are fields. */
 export class Result extends Fields {
   constructor(study, h, skin, grid, near, total, touched) {
-    super(); Object.assign(this, { study, h, skin, grid, info: grid.info, applied: total, error: {}, growth: null, _c: {} }); const { u, s } = this._at(skin.p), vm = vonMises(s).map(x => Number.isFinite(x) ? x : 0), at = i => each(c => skin.p[3 * i + c]), n = vm.length, box = new Map(), q = 2 * h, key = (x, y, z) => `${x},${y},${z}`; let m = 0, d = 0, best = 0
+    super(); Object.assign(this, { study, h, skin, grid, info: { ...grid.info, solver: grid.device }, applied: total, error: {}, growth: null, _c: {} }); const { u, s } = this._at(skin.p), vm = vonMises(s).map(x => Number.isFinite(x) ? x : 0), at = i => each(c => skin.p[3 * i + c]), n = vm.length, box = new Map(), q = 2 * h, key = (x, y, z) => `${x},${y},${z}`; let m = 0, d = 0, best = 0
     for (let i = 0; i < n; i++) { if (vm[i] > vm[m]) m = i; const l = Math.hypot(u[3 * i], u[3 * i + 1], u[3 * i + 2]); if (l > best) { best = l; d = i } } Object.assign(this, { maxStress: vm[m], maxStressAt: at(m), deflection: best, deflectionAt: at(d), surface: { points: skin.p, displacement: u, stress: vm } })
     for (const p of [...near, ...touched]) for (let i = 0; i < p.length; i += 3) { const k = key(...each(c => Math.floor(p[i + c] / q))); (box.get(k) ?? box.set(k, []).get(k)).push([p[i], p[i + 1], p[i + 2]]) }
     let f = -1; const close = p => { const [a, b, c] = p.map(x => Math.floor(x / q)); for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) for (const o of box.get(key(a + x, b + y, c + z)) ?? []) if (Math.hypot(o[0] - p[0], o[1] - p[1], o[2] - p[2]) <= q) return true; return false }
@@ -152,6 +164,7 @@ export class Result extends Fields {
     this.reactions = study.supports.map((s, i) => [...grid.reaction(0, i, s.move?.flatMap(x => [x, 0, 0, 0])).subarray(0, 3)]); const ps = study.parts; if (ps.length === 1) this.mass = (this.info.volume - this.info.looseVolume) * ps[0][1].density * 1e-3; else { const c = grid.cells(), w = study._which(c.centre); this.mass = c.fill.reduce((t, v, i) => t + v * ps[w[i]][1].density, 0) * grid.cell.reduce((a, b) => a * b) * 1e-3 }
     const y = ps.map(p => p[1].strength); this.safety = y.every(Boolean) && this.maxStress > 0 ? Math.min(...y) / this.maxStress : null
   }
+  _compare(c) { for (const q of ['maxStress', 'deflection']) this.error[q] = Math.abs(this[q] - c[q]) / Math.max(Math.abs(this[q]), 1e-30); this.growth = this.maxStress / Math.max(c.maxStress, 1e-30) - 1 }
   _at(p) {
     const q = this.study, u = this.grid.eval(0, p), e = this.grid.strain(0, p), n = p.length / 3, s = new Float64Array(6 * n), values = q.body.values, w = q.parts.length > 1 ? q._which(p) : null, D = q.parts.map(m => m[1].stiffness), hot = q.loads.filter(l => l.kind === 'heat').map(l => valueAt(l.rise, p, values)), k = q.stiffer !== undefined ? valueAt(q.stiffer, p, values) : null
     for (let i = 0; i < n; i++) { const m = w ? w[i] : 0, A = D[m], t = hot.reduce((a, v) => a + v[i], 0) * q.parts[m][1].expansion; for (let r = 0; r < 6; r++) { let v = 0; for (let c = 0; c < 6; c++) v += A[6 * r + c] * (e[6 * i + c] - (c < 3 ? t : 0)); s[6 * i + r] = k ? v * Math.max(k[i], 1e-6) : v } } return { u, s }

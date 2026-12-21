@@ -1,7 +1,7 @@
 // Binding to fieldkit.wasm, the same C++ core that the Python package uses. One thread; call it from a worker for large parts.
 let X, U8, U32, F32, F64, DV, watch = null
 const enc = new TextEncoder(), dec = new TextDecoder()
-const CORE = 1   // the interface this file was written for; the same number as `core` in python/fieldkit/_version.py
+const CORE = 2   // the interface this file was written for; the same number as `core` in python/fieldkit/_version.py
 export class FieldkitError extends Error {}
 
 /** Load the WebAssembly core. source: URL, Response, bytes or WebAssembly.Module; default: fieldkit.wasm next to this file. */
@@ -138,6 +138,25 @@ export class Fem extends Handle {
   eval(slot, points) { const n = points.length / 3, c = this.comps; return scope((put, room) => { const v = room(8 * n * c), g = room(24 * n * c); X.fk_fem_eval(this.h, slot, BigInt(n), put(f8(points)), v, g); view(); return F64.slice(v / 8, v / 8 + n * c) }) }
   strain(slot, points) { const n = points.length / 3; return this._get(n * (this.comps === 3 ? 6 : 3), (put, o) => X.fk_fem_strain(this.h, slot, BigInt(n), put(f8(points)), o)) }
   energy(a, ea, b, eb) { return this._get(this.info.cells, (put, o) => X.fk_fem_energy(this.h, a, ea ? put(f8(ea)) : 0, b, eb ? put(f8(eb)) : 0, o)) }
+  // For js/solver.js, after build(). Vectors there: blocks of 512 nodes with x, y, z each, in single precision
+  /** Sizes of the levels, or [] when this system has to stay on the CPU */
+  levels() { const n = X.fk_gpu_levels(this.h), k = ['blocks', 'cells', 'cut', 'springs', 'ghost', 'nodes', 'unknowns', 'x', 'y', 'z', 'volume', 'top', 'materials']; return Array.from({ length: n }, (_, i) => { const o = this._get(13, (_, p) => X.fk_gpu_info(this.h, i, p)); return Object.fromEntries(k.map((q, j) => [q, o[j]])) }) }
+  /** f(name, bytes) for every array of a level l = levels()[i]; the bytes are only there during the call */
+  level(i, l, f) {
+    scope((put, room) => {
+      const size = { blocks: l.blocks * 256, cells: l.cells * 16, quads: l.cut * 256, springs: l.springs * 544, ghost: l.ghost * 6144, dinv: (l.blocks + 1) * 12288, mats: l.materials * 144 }, at = Object.values(size).map(n => room(Math.max(16, n)))
+      U8.fill(0, at[5] + l.blocks * 12288, at[5] + size.dinv); X.fk_gpu_level(this.h, i, ...at); view(); const D = F32.slice(at[6] / 4, at[6] / 4 + l.materials * 36), M = new Float32Array(l.materials * 48); for (let m = 0; m < l.materials; m++) for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) M[m * 48 + ((r > 2) * 2 + (c > 2)) * 12 + (c % 3) * 4 + r % 3] = D[m * 36 + r * 6 + c]
+      Object.entries(size).forEach(([k, n], j) => f(k, k === 'mats' ? bytesOf(M) : U8.subarray(at[j], at[j] + n)))
+    })
+  }
+  /** Inverse of the last level and the place of each of its n unknowns in a vector */
+  inverse(n) { return scope((put, room) => { const a = room(4 * n * n), d = room(4 * n); X.fk_gpu_coarse(this.h, a, d); view(); return { inv: F32.slice(a / 4, a / 4 + n * n), dof: U32.slice(d / 4, d / 4 + n) } }) }
+  /** The right side as it is now; n: numbers in a vector */
+  rhs(n) { return scope((put, room) => { const p = room(4 * n); X.fk_gpu_rhs(this.h, p); view(); return F32.slice(p / 4, p / 4 + n) }) }
+  /** Is this the solution? Residual in double precision, by the operator of the core */
+  proves(slot, tol) { return !!X.fk_gpu_check(this.h, slot, tol, 0) }
+  /** Takes a solution, the sum of the given vectors. false: it holds numbers that are not finite */
+  take(slot, parts, steps, error) { return parts.reduce((ok, v, i) => ok && scope(put => !!X.fk_gpu_set(this.h, slot, put(v), i, steps, error)), true) }
 }
 /** Supports as springs alone (2) or as exact as possible (.6, the default). */
 export const femThin = v => X.fk_fem_thin(v)
