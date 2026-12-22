@@ -79,6 +79,11 @@ def test_fan(samples):
     b = samples.fan(); assert all(b.set(thicker=t).connections(h=.5).whole for t in (-.2, .4))
 
 
+def test_trees(samples):
+    """The figure would not print alone; with its supports nothing is left"""
+    s = samples.trees().trees; bad = lambda r: sum(f[5] for f in r.faults); assert bad(fk.printable(s.part, how="layers", angle=50)) > 200 and bad(s.check()) < 3 and s.feet < 40
+
+
 def test_sole(samples):
     """One piece at both ends of the slider; more struts to the volume under heel and ball than under the arch"""
     b = samples.sole(); assert all(b.set(strut=s).connections(h=.35).whole for s in (.6, 1.4)); fill = lambda x: (b(np.random.default_rng(0).uniform((x - 14, -14, -14), (x + 14, 14, -4), (60000, 3)).astype("f4")) < 0).mean(); assert min(fill(28), fill(190)) > 1.4 * fill(100)

@@ -175,6 +175,12 @@ def armadillo():
     scan = fk.mesh(ROOT / "examples/assets/armadillo.obj"); net = fk.voronoi(scan, 9.2, fk.param("radius", .55, min=.25, max=1.5, unit="mm"), seeds="surface", clip="conforming", relax=0, seed=7); return net.color(fk.where(scan.field > -1.6, (.95, .45, .1), (.42, .5, .58))).at((fk.pos[0], fk.pos[2], -fk.pos[1])).named("Armadillo as a stochastic lattice")
 
 
+def trees():
+    """A figure with organic tree supports, for printing in filament. Small pads hold everything that hangs over by more than 45 degrees; round branches run around the figure, merge in smooth forks and widen towards the plate, with a gap of 0.2 mm to the figure. Here they are hollow: the slider sets their wall, and Section shows it. This file is to look at: its triangles are coarser than the gap, so an STL of it would join figure and supports. For a print save them as two objects, as the guide shows, and switch the slicer's own supports off. A beta feature: checked layer by layer on the computer, not printed yet. Scan: Stanford 3D Scanning Repository."""
+    scan = fk.mesh(ROOT / "examples/assets/armadillo.obj").rotate(90, "x").scale(2 / 3); lo, hi = scan.box(); figure = scan.move(-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]) & ~fk.plane("z", 2.5); figure = figure.move(0, 0, -2.5)   # flat feet
+    s = fk.supports(figure, wall=fk.param("wall", .8, min=.45, max=2, unit="mm")); b = (figure.color((.62, .70, .78)) | s.body.color(WARM)).named("Figure on organic tree supports"); b.trees = s; return b
+
+
 def limb(rows):
     """A leg or an arm as a loft through ellipses (height, half width, half depth, shift). A scan would take its place: fk.mesh("scan.stl")."""
     import build123d as bd
@@ -300,7 +306,7 @@ def finger(parts=False):
 
 
 PA, TPU = "Nylon PA12", "TPU 95A"; MESH = dict(insole=(.5, .08), pads=(.35, .05), shoe=(.6, .3), sole=(.5, .12), fan=(.6, .3), bike=(1., .15), saddle=(.3, .15), hand=(.4, .1), socket=(None, .08))   # mm: cells and accuracy of the mesh in the file, where the usual ones miss thin walls or need many triangles
-SAMPLES = {insole: "TPU 85A", pads: "TPU 85A", shoe: "TPU 85A", sole: "TPU 85A", fan: "TPU 85A", socket: PA, cover: PA, brace: PA, knee: TPU, finger: TPU, hand: "TPU 85A", fibres: TPU, drone: PA, bike: "AlSi10Mg", saddle: "TPU 85A", wing: "PLA", bracket: "AlSi10Mg", bends: "AlSi10Mg", damper: "TPU 85A", silencer: "PLA", foot: TPU, exchanger: "AlSi10Mg", mouse: PA, armadillo: PA, head: TPU}   # and what they are made of, in the order of the menu
+SAMPLES = {insole: "TPU 85A", pads: "TPU 85A", shoe: "TPU 85A", sole: "TPU 85A", fan: "TPU 85A", socket: PA, cover: PA, brace: PA, knee: TPU, finger: TPU, hand: "TPU 85A", fibres: TPU, drone: PA, bike: "AlSi10Mg", saddle: "TPU 85A", wing: "PLA", bracket: "AlSi10Mg", bends: "AlSi10Mg", damper: "TPU 85A", silencer: "PLA", foot: TPU, exchanger: "AlSi10Mg", mouse: PA, trees: "PLA", armadillo: PA, head: TPU}   # and what they are made of, in the order of the menu
 def around(name):
     """What is shown with a sample without being part of it"""
     if name == "bike": import bike_parts; return bike_parts.parts()

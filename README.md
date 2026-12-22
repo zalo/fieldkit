@@ -138,6 +138,9 @@ Each picture opens the sample in the viewer. All of them are made by [examples/w
 <tr>
 <td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=exchanger"><img src="docs/images/exchanger.webp" alt="A rounded box with four ports, cut open. A wavy wall fills it, orange on one side and blue on the other"></a><br><b>Heat exchanger.</b> Two fluids on the two sides of one gyroid wall. Plates at the ports close the channels of the other fluid.</td>
 <td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=mouse"><img src="docs/images/mouse.webp" alt="A computer mouse whose top is an orange lattice that follows its curved surface"></a><br><b>Mouse.</b> The top face of a STEP part becomes an open lattice, two layers deep.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=trees"><img src="docs/images/trees.webp" alt="A grey figure of an armadillo with raised arms, held by smooth orange trees that branch below its arms, shell and tail"></a><br><b>Organic tree supports.</b> Round branches run around the figure, merge and widen towards the plate. Hollow, with a wall you can set. Beta.</td>
+</tr>
+<tr>
 <td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=armadillo"><img src="docs/images/armadillo.webp" alt="A standing armadillo figure made of thin struts"></a><br><b>Stochastic lattice.</b> Struts and a surface net in a scanned figure.</td>
 </tr>
 </table>

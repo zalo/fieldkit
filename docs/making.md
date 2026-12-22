@@ -41,7 +41,7 @@ assert foam.check.ok
 * The two do not see the same things: struts alone miss closed ceilings and level struts that run close beside each other. Run `how="layers"` on the finished part before you print it.
 * [This page](printing.md) has the rules behind this, with sources, and a table of which lattice prints in which direction and up to which cell size. It is all geometry: nothing in it has been printed yet.
 
-### Tree supports (beta)
+### Organic tree supports (beta)
 
 ```python
 import fieldkit as fk
@@ -52,6 +52,7 @@ print(trees.check())                                        # what would still n
 fk.save("part.3mf", part, trees.body)
 ```
 
+* These are what slicers call organic supports: round branches with smooth forks. A sample is in the viewer: `trees` in [examples/web_samples.py](../examples/web_samples.py).
 * Branches start in small pads under everything that leans further than `angle`, run around the part, and merge on the way down. The part can be CAD, a mesh or a lattice, because only its distance is asked for.
 * `wall` makes the supports hollow. It can be a parameter. They are open at the plate, and closed by a `roof` under the part. Twigs thinner than two walls stay solid. Leave `h` out when you save: thin walls need small cells, and `supports` has chosen them.
 * `gap` lies between supports and part: about one layer. `pad=0` leaves the pads out, which is easier to remove but holds less. `plate=True` drops trees that would stand on the part or be locked in inside it; what they held then hangs free. `within=` limits supports to a region.
