@@ -1,5 +1,5 @@
 """Makes the designs shown in the web viewer:   PYTHONPATH=python python examples/web_samples.py web/public/designs [names]"""
-import sys
+import math, sys
 from pathlib import Path
 import fieldkit as fk
 
@@ -15,8 +15,8 @@ def bracket():
     core = fk.gyroid(cell, fk.ramp(fk.z, 0, 25, wall * 2, wall)) & part; return (part.shell(skin).union(core, round=.6) & part).named("Lightweight bracket")   # the fillet would also bulge outwards where core and skin end at the same surface
 
 
-def insole():
-    """An insole that gives way where the pressure of the foot peaks and stays firm in the arch. The pressure comes as readings at about 700 points, the way a pressure mat exports them, and sets the thickness of the gyroid walls. Orange is soft, grey is firm; the sliders are the walls in both. The readings here are made up to look like those of a standing foot: put in your own with fk.field_from_points("mat.csv", "kPa"). For flexible filament, with a thin cover on top. A demonstration, not a medical device."""
+def _foot():
+    """A left foot from above, its inner side at +x: the block with its outline, the pressure in kPa, the height of the top of an insole, and the distance to the edge"""
     import build123d as bd
     import numpy as np
     x, y, z = fk.pos; outline = [(0, 1), (17, 6), (27, 20), (30.5, 42), (29, 70), (25.5, 100), (27, 128), (34, 156), (41, 183), (43, 208), (38.5, 232), (28, 247), (14, 253), (0, 249), (-15, 238), (-29, 219), (-39.5, 195), (-43.5, 168), (-42.5, 138), (-38, 104), (-34, 72), (-31.5, 42), (-27, 19), (-16, 5)]   # a left foot from above, its inner side at +x
@@ -24,9 +24,34 @@ def insole():
     # the mat: a sensor every 5 mm. Peaks of a standing foot: (x, y, width, length, kPa)
     peaks = [(0, 30, 15, 20, 210), (23, 184, 10, 13, 150), (7, 191, 9, 13, 190), (-9, 187, 9, 13, 165), (-25, 174, 10, 14, 115), (-28, 112, 9, 36, 55), (24, 229, 9, 11, 170), (5, 236, 7, 8, 70), (-9, 229, 7, 8, 55)]; g = np.stack(np.meshgrid(np.arange(-45, 46, 5.), np.arange(0, 256, 5.), [0.], indexing="ij"), -1).reshape(-1, 3); g = g[block(g) < 4]
     kPa = sum(p * np.exp(-((g[:, 0] - a) / w) ** 2 - ((g[:, 1] - b) / l) ** 2) for a, b, w, l, p in peaks) + 12; kPa *= np.random.default_rng(1).normal(1, .04, len(g)); pressure = fk.field_from_points(g, kPa, "average", near=6, smooth=5, name="pressure")
-    edge = -block.field; top = 6 + 8 * fk.ramp(edge, 1, 15, 1, 0, smooth=True) * fk.ramp(y, 50, 95, 1, 0, smooth=True) + 10 * fk.exp(-((y - 98) / 34) ** 2) * fk.ramp(x, -8, 27, smooth=True); sole = block & fk.Body(z - top).normalized() & ~fk.plane("z", 0)   # a cup for the heel, a support for the arch
+    edge = -block.field; top = 6 + 8 * fk.ramp(edge, 1, 15, 1, 0, smooth=True) * fk.ramp(y, 50, 95, 1, 0, smooth=True) + 10 * fk.exp(-((y - 98) / 34) ** 2) * fk.ramp(x, -8, 27, smooth=True)
+    return block, pressure, top, edge
+
+
+def insole():
+    """An insole that gives way where the pressure of the foot peaks and stays firm in the arch. The pressure comes as readings at about 700 points, the way a pressure mat exports them, and sets the thickness of the gyroid walls. Orange is soft, grey is firm; the sliders are the walls in both. The readings here are made up to look like those of a standing foot: put in your own with fk.field_from_points("mat.csv", "kPa"). For flexible filament, with a thin cover on top. A demonstration, not a medical device."""
+    block, pressure, top, edge = _foot(); z = fk.pos[2]; sole = block & fk.Body(z - top).normalized() & ~fk.plane("z", 0)   # a cup for the heel, a support for the arch
     firm, soft = fk.param("firm", 1.2, min=.8, max=2, unit="mm"), fk.param("soft", .5, min=.45, max=.8, unit="mm"); need = fk.ramp(pressure, 25, 150, smooth=True); rim = sole & fk.Body(edge - 1.2)
     return ((fk.gyroid(8, firm + (soft - firm) * need) & sole) | rim).connected(.4).color(fk.lift(GREY) + (fk.lift(WARM) - fk.lift(GREY)) * need).attribute("pressure", pressure).named("Insole sized by foot pressure")
+
+
+def pads():
+    """An insole of separate hexagonal pads on a thin skin with holes. Every pad sinks and tilts on its own, and pulls a little on its neighbours through the skin. Inside a pad stand six ribs, thinner where the foot presses hard (orange), thicker in the arch and at the edge (grey); the sliders are their thickness in both. The top follows the foot: a cup for the heel, a support for the arch. Prints flat on the plate in flexible filament; three small ledges of up to 1 mm are all that hangs over. The readings of the foot are made up. Calculated from its shape only: nobody has printed or worn it, and it is not a medical device."""
+    block, pressure, top, edge = _foot(); x, y, z = fk.pos; A, gap, skin, lid = 9.5, .9, 1., 1.2; b = A * 3 ** .5   # width of a pad with its gap, the gap, the skin below and the lid on top
+    one, two = (fk.round_(x / A) * A, fk.round_(y / b) * b), ((fk.floor(x / A) + .5) * A, (fk.floor(y / b) + .5) * b); near = (x - one[0]) ** 2 + (y - one[1]) ** 2 < (x - two[0]) ** 2 + (y - two[1]) ** 2; cx, cy = (fk.where(near, p, q) for p, q in zip(one, two)); u, v = x - cx, y - cy   # the middle of the nearest pad
+    side = fk.maximum(abs(u), abs(u) * .5 + abs(v) * 3 ** .5 / 2) - A / 2; whole = fk.at(block.field, (cx, cy, 5.)) + A * .62; need = fk.ramp(fk.at(pressure, (cx, cy, 0.)), 25, 150, smooth=True)   # whole: below 0 where the pad fits into the outline
+    firm, soft = fk.param("firm", 1.1, min=.8, max=1.6, unit="mm"), fk.param("soft", .6, min=.45, max=1., unit="mm"); rib = firm + (soft - firm) * need; roof = fk.Body(z - top).normalized().field
+    webs = fk.minimum(abs(v), fk.minimum(abs(v * .5 + u * 3 ** .5 / 2), abs(v * .5 - u * 3 ** .5 / 2))) - rib / 2; hole = None
+    for k in range(6): c, s = math.cos((k + .5) * math.pi / 3), math.sin((k + .5) * math.pi / 3); h = fk.sqrt((u - 2.5 * c) ** 2 + (v - 2.5 * s) ** 2) - .5; hole = h if hole is None else fk.minimum(hole, h)
+    rooms = fk.maximum(fk.maximum(fk.maximum(side + gap / 2 + rib, -webs), fk.minimum(hole, roof + lid)), skin - z); pad = fk.maximum(fk.maximum(side + gap / 2, whole), fk.maximum(roof, (side + gap / 2 + roof + .9) * .7)); pad = fk.maximum(pad, -rooms)
+    cell = lambda t: abs(t / 3.4 - fk.floor(t / 3.4) - .5) * 3.4 - 1.25; rim = fk.maximum(fk.maximum(fk.maximum(-edge, roof), -whole), -fk.maximum(fk.maximum(cell(x), cell(y)), fk.maximum(1.3 - edge, skin - z)))
+    vents = fk.maximum(fk.maximum(abs(side) - .5, A * .525 - fk.sqrt(u * u + v * v)), whole); base = fk.maximum(fk.maximum(-edge, z - skin), -vents); lo, hi = block.extent(); lo[2], hi[2] = 0, 26
+    return (fk.Body(fk.minimum(fk.minimum(pad, rim), base), lo.tolist(), hi.tolist()) & block & ~fk.plane("z", 0)).color(fk.lift(GREY) + (fk.lift(WARM) - fk.lift(GREY)) * fk.where(whole < 0, need, 0.)).attribute("pressure", pressure).named("Insole of hexagonal pads")
+
+
+def shoe():
+    """A shoe in one piece, all struts. A net of four-sided cells shrinks onto the outside of the shoe, so its rows run around heel and toes without meeting in a point, and the edge of the opening is smooth. The slider makes all struts thicker or thinner. The upper is a double net, the sole has up to three layers of cells that give way, with thinner struts under the heel and the ball of the foot. For elastic resin or powder: it does not print in filament. The foot is drawn with a few curves; put in a scan with fk.mesh("last.stl"). A study of the form: cushioning, wear and grip are not calculated, and nobody has printed or worn it. Adidas and others hold patents on lattice midsoles."""
+    import shoe; return shoe.shoe()
 
 
 def hand(parts=False):
@@ -158,6 +183,13 @@ def limb(rows):
 LEG = [(4, 20, 20, 0), (18, 33, 33, 0), (45, 42, 42.5, 0), (80, 47, 50, 2), (120, 51.5, 56, 5), (160, 54, 55, 5), (195, 55.5, 51, 2), (225, 56.5, 51, 0), (262, 57, 52, 0)]
 
 
+def sole():
+    """A sole of Voronoi struts, dense where the foot presses. Two anchor points, one under the heel and one under the ball, set the size of the cells and how far that reaches; in between the cells are twice as large. A net closes the surface and a stronger strut runs along the edges, so no strut ends free. The slider sets the thickness of the struts. For elastic resin or powder: it does not print in filament. The points are made up; nobody has printed or worn it."""
+    import shoe as S
+    r = fk.param("strut", .95, min=.6, max=1.4, unit="mm"); last = S.last(); room = (S.outside(last) - last.offset(.5)) & fk.plane("z", 5); cell = fk.anchors([(28, 0, -12, 8, 60), (190, -2, -10, 8.5, 75)], 17.)
+    return (fk.voronoi(room, cell, r, clip="conforming", relax=1, inset=.95) | fk.edges(room, 1.3, inset=.95).offset(r - .95)).color((.25, .52, .85)).named("Sole with anchor points")
+
+
 def socket():
     """A socket for a below-knee prosthesis that lets the skin breathe, with a soft lattice between skin and shell. The openings of the shell follow its surface, shrink towards the parts that carry load, and close there. The Voronoi cells of the lattice sit on the middle of the gap, so every strut stands upright on the skin, between a fine net against the skin (orange) and one on the shell. Use Section across X to look inside. A demonstration, not a medical device."""
     x, y, z = fk.pos; leg = fk.cad(limb(LEG), name="limb"); leg = leg.subtract(fk.ellipsoid(24, 9, 9).rotate(-12, "x").move(0, -56, 190), smooth=14).subtract(fk.ellipsoid(30, 8, 16).move(0, 58, 196), smooth=14); gap, wall = 7., 3.2
@@ -259,8 +291,8 @@ def finger(parts=False):
     body = body | (ridge & ~fk.plane("x", 2)); w, p = wheels[0] | wheels[1], patches[0] | patches[1]; b = body.color(fk.where(w.field < 0, FOLLOWS, fk.where(p.field < 0, STRAIGHT, GREY))).named("Finger of an armoured glove"); return (b, [(at, (fk.cylinder(R, 60).rotate(90, "x").move(at, 0, .5) & ~fk.slab("y", -5, 5)) | q) for (at, R), q in zip(joints, patches)]) if parts else b
 
 
-PA, TPU = "Nylon PA12", "TPU 95A"; MESH = dict(insole=(.5, .08), bike=(1., .15), saddle=(.3, .15), hand=(.4, .1), socket=(None, .08))   # mm: cells and accuracy of the mesh in the file, where the usual ones miss thin walls or need many triangles
-SAMPLES = {insole: "TPU 85A", socket: PA, cover: PA, brace: PA, knee: TPU, finger: TPU, hand: "TPU 85A", fibres: TPU, drone: PA, bike: "AlSi10Mg", saddle: "TPU 85A", wing: "PLA", bracket: "AlSi10Mg", bends: "AlSi10Mg", damper: "TPU 85A", silencer: "PLA", foot: TPU, exchanger: "AlSi10Mg", mouse: PA, armadillo: PA, head: TPU}   # and what they are made of, in the order of the menu
+PA, TPU = "Nylon PA12", "TPU 95A"; MESH = dict(insole=(.5, .08), pads=(.35, .05), shoe=(.6, .3), sole=(.5, .12), bike=(1., .15), saddle=(.3, .15), hand=(.4, .1), socket=(None, .08))   # mm: cells and accuracy of the mesh in the file, where the usual ones miss thin walls or need many triangles
+SAMPLES = {insole: "TPU 85A", pads: "TPU 85A", shoe: "TPU 85A", sole: "TPU 85A", socket: PA, cover: PA, brace: PA, knee: TPU, finger: TPU, hand: "TPU 85A", fibres: TPU, drone: PA, bike: "AlSi10Mg", saddle: "TPU 85A", wing: "PLA", bracket: "AlSi10Mg", bends: "AlSi10Mg", damper: "TPU 85A", silencer: "PLA", foot: TPU, exchanger: "AlSi10Mg", mouse: PA, armadillo: PA, head: TPU}   # and what they are made of, in the order of the menu
 def around(name):
     """What is shown with a sample without being part of it"""
     if name == "bike": import bike_parts; return bike_parts.parts()

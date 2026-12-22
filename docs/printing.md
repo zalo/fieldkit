@@ -144,6 +144,49 @@ Measured on lattices with round struts (1.2 mm, or 2 mm for cells of 20 mm), jud
 
 "Prints" is about the inside. A gyroid cut flush has small ledges on its cut faces, up to 1.7 mm with cells of 10 mm.
 
+### All lattices of `make_lattice`
+
+Every kind in every mode, in blocks of 4 x 4 x 3 cells on the plate, judged layer by layer with the default limits (45 degrees, bridges of 8 mm, a line of 0.42 mm). Struts and walls had the default size for the cell, but at least 0.9 mm (walls of `thin` and `twin` 0.5 mm). Counted is what lies inside, 0.8 cells or more from the cut sides. The table names the directions that print with cells of 10 mm and of 5 mm; "5 mm:" stands before those that need the small cells. **Bold** is the usual mode of the kind.
+
+| kind | solid | inverse | thin | twin |
+|---|---|---|---|---|
+| `gyroid` | flat, corner; 5 mm: edge | flat, corner; 5 mm: edge | **flat, corner; 5 mm: edge** | flat; 5 mm: edge, corner |
+| `schwarz` | flat; 5 mm: corner | flat; 5 mm: edge, corner | **flat; 5 mm: edge, corner** | flat; 5 mm: corner |
+| `diamond` | any | any | **any** | any |
+| `lidinoid` | 5 mm: flat, corner | flat, corner; 5 mm: edge | **5 mm: flat, edge, corner** | no (2.2 mm) |
+| `split_p` | flat, corner; 5 mm: edge | flat, corner; 5 mm: edge | **flat, corner; 5 mm: edge** | flat; 5 mm: edge, corner |
+| `neovius` | flat, edge; 5 mm: corner | any | **any** | any |
+| `iwp` | edge; 5 mm: flat, corner | flat, edge; 5 mm: corner | **5 mm: flat, edge, corner** | edge; 5 mm: flat, corner |
+| `spinoidal` | **no (1.2 mm)** | no (2.7 mm) | no (1.4 mm) | no (2.4 mm) |
+| `cubic` | **5 mm: flat, edge** | any | flat; 5 mm: edge | 5 mm: flat, edge, corner |
+| `bcc` | **edge** | any | edge | edge; 5 mm: flat, corner |
+| `fcc` | **corner; 5 mm: flat** | any | corner; 5 mm: flat | flat; 5 mm: corner |
+| `octet` | **flat, corner; 5 mm: edge** | any | flat, corner; 5 mm: edge | flat; 5 mm: edge, corner |
+| `kelvin` | **flat, corner; 5 mm: edge** | any | flat, corner; 5 mm: edge | flat; 5 mm: edge, corner |
+| `truncated_octahedral` | **flat, corner; 5 mm: edge** | any | flat, corner; 5 mm: edge | flat; 5 mm: edge, corner |
+| `truncated_cubic` | **flat; 5 mm: corner** | any | flat; 5 mm: edge, corner | flat |
+| `weaire_phelan` | **5 mm: any** | any | 5 mm: any | flat |
+| `fluorite` | **edge; 5 mm: flat** | any | edge; 5 mm: flat, corner | edge; 5 mm: flat |
+| `isotruss` | **edge; 5 mm: flat** | any | edge; 5 mm: flat | 5 mm: flat, edge |
+| `reentrant` | **side** | any | side; 5 mm: corner | side; 5 mm: flat, edge |
+| `cubic_double` | **5 mm: flat, edge** | any | flat; 5 mm: edge | 5 mm: flat, edge, corner |
+| `cubic_sphere` | **flat; 5 mm: edge, corner** | flat; 5 mm: edge, corner | 5 mm: flat, corner | no (1.7 mm) |
+| `hexagonal_honeycomb` | **flat, edge, side; 5 mm: corner** | flat, edge, side | flat, edge, side; 5 mm: corner | flat, edge, side |
+| `square_honeycomb` | **any** | flat, edge, side | any | any |
+| `triangular_honeycomb` | **flat, edge, side** | flat, edge, side | flat, edge, side; 5 mm: corner | flat, edge, side |
+| `square_reinforced_honeycomb` | **flat, edge, side; 5 mm: corner** | flat, edge, side | flat, edge, side; 5 mm: corner | flat, edge, side |
+| `cubic_foam` | **edge, corner; 5 mm: flat** | no (1.2 mm) | edge, corner | corner |
+| `bcc_foam` | **flat, edge; 5 mm: corner** | no (1.3 mm) | flat | 5 mm: flat, edge, corner |
+
+"Flat", "edge" and "corner" are as above; "side" is a cell lying on its side, for kinds whose z differs from x, so honeycomb tubes lie down there. "No" gives the smallest overhang found at 5 mm.
+
+* **No worries in filament:** the honeycombs with upright tubes, `gyroid`, `diamond`, `schwarz`, `split_p`, `neovius`, `kelvin`, `octet`, `truncated_cubic`.
+* **Only when turned:** `bcc`, `fluorite` and `isotruss` on the edge, `fcc` on the corner, `reentrant` on its side, `cubic_foam` on edge or corner.
+* **Only with small cells:** `cubic` and `cubic_double`, because their level struts are bridges (up to 9 mm cells); `weaire_phelan`, with overhangs of 2 mm at 10 mm (its cell holds eight bubbles); `iwp` and `lidinoid`, whose ledges at 10 mm are 0.8 to 1.4 mm.
+* **Not without supports:** `spinoidal`. Its random surface lies flat somewhere at any size. Use powder or resin, or `foam`, which is made to carry itself.
+* Printable is not the same as useful: `inverse` and `thin` of honeycombs and foams are loose pieces, both foams are closed chambers, and `cubic_double` is two pieces.
+* `fk.LATTICES[kind].up` holds the best direction of the usual mode, and `.fdm` the larger of the two cell sizes that prints that way (0: none). Turn the part to match, or let `fk.orient` look for one. Check the finished part with `fk.printable(part, how="layers")`: at a cut face or with other sizes the answer can differ.
+
 ### Common mistakes
 
 - **"A cube on its corner has struts at 35 degrees."** 35 from the *bed*: that is 55 from upright, beyond the limit. All of it leans too far, and where it is cut, nodes start in the air as well.

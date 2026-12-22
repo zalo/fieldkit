@@ -50,7 +50,7 @@ grid = part | fk.strut_lattice("cubic", cells.unclipped(), fk.param("strut", .6,
 
 ## Every lattice in four modes
 
-`make_lattice(kind, cell, size, mode)` makes 26 kinds of lattice in one way. (`fk.lattice` is the module.)
+`make_lattice(kind, cell, size, mode)` makes 27 kinds of lattice in one way. (`fk.lattice` is the module.)
 
 ```python
 import fieldkit as fk
@@ -89,6 +89,7 @@ The surface, and what `size` means, depend on the family:
 | `octet` | `fcc` and the octahedron between the middles of the faces |
 | `kelvin`, `truncated_octahedral` | **the same network**: edges of truncated octahedra that fill space |
 | `truncated_cubic` | edges of cubes with cut corners, stacked face to face, all sides equally long |
+| `weaire_phelan` | edges of the foam of Weaire and Phelan: bubbles with 12 and 14 sides, eight in each `cell`. The walls are flat here, which makes the two kinds of bubble differ by 3 % in volume; in a real foam they are slightly curved and equal |
 | `fluorite` | bonds of CaF2: the middles of the eight small cubes to the corners and face middles around them |
 | `isotruss` | `bcc` and `cubic_double` together: every node is linked to its 8 nearest and its 6 next neighbours |
 | `reentrant` | columns at the corners and in the middle, others half a cell higher between them, and struts that lean back from end to end. Gets wider when pulled along z (Poisson's ratio about -0.5 for struts of a tenth of the cell) |
@@ -98,11 +99,82 @@ The surface, and what `size` means, depend on the family:
 | `square_reinforced_honeycomb` | square tubes with both diagonals |
 | `cubic_foam`, `bcc_foam` | closed chambers between flat walls: boxes, from the three planes of the cube's faces; tetrahedra, from the six planes through its opposite edges |
 
+* **Filament.** Which kinds print without supports, in which mode, which way up and with how large a cell: [the table in PRINTING.md](printing.md#all-lattices-of-make_lattice), and `fk.LATTICES[kind].up`. `spinoidal` needs supports; `bcc`, `fcc`, `fluorite`, `isotruss`, `reentrant` and `cubic_foam` have to be turned.
 * **Names.** `cubic`, `fluorite`, `truncated_cubic`, `isotruss`, `reentrant` and the two foams follow the pictures in [nTop's list of cells](https://docs.ntop.com/help-articles/knowledge-base/lattices/what-types-of-graph-lattices-are-available). nTop draws another network under "Truncated Octahedron", with struts to the corners of the cell; truncated octahedra themselves give the [Kelvin network](https://en.wikipedia.org/wiki/Bitruncated_cubic_honeycomb), so that is what you get here. No accepted definition was found for `cubic_sphere`, `cubic_double` and `square_reinforced_honeycomb`: those are our reading of the names. `diamond` is the surface; struts along a diamond lattice are `strut_lattice("diamond")`.
 * **What falls apart.** `thin` of a honeycomb or foam lines every tube or chamber with its own wall, and these do not touch each other. The same holds for `inverse`. Foams are closed, so powder or resin stays inside.
 * **Sizes.** Struts and flat walls have the size you ask for. Walls of minimal surfaces are within 1 % (gyroid, Schwarz P, diamond, Split P, I-WP, spinoidal) or 2 % (lidinoid) of it in the median at 8 % of the cell. `neovius` is 5 % too thick there and 24 % at 16 %. Nine places out of ten are within 9 % (lidinoid 16 %, `neovius` 25 %). The lidinoid closes parts of its spaces from a wall of about a tenth of the cell.
 * **`density`** instead of a size is the share of space that is filled, in every mode, within about 0.01. For a wall that varies with `density`, take a minimal surface in `thin` or `twin`. With a cell map or a field as `cell` it holds on average only, for cells of the right proportions.
 * **`cell`** takes a number, `(x, y, z)`, a parameter, a field or a cell map, and `size` and `wall` numbers, parameters or fields. A stretched cell or a cell map holds two rows of a hexagonal or triangular honeycomb: make it 1.73 times as long the second way for regular tubes. Lattices from a cell map are cut to its space in all modes. Around an axis (`space=cylindrical(24, 10)`) `spinoidal` needs a multiple of 6 cells; on a closed cell map it fits itself in.
+
+### Around a whole body (beta)
+
+```python
+import fieldkit as fk
+
+part = fk.capsule((0, 0, 0), (50, 0, 10), 18)                       # or a scan: fk.mesh("foot.stl")
+net = fk.wrap(part, 7).pick(fk.plane("z", 12)); print(net)          # four-sided cells all around, less what lies above z = 12
+deep = lambda p, n: 4 + 10 * (n[:, 2] < -.5)                        # 4 mm of lattice, 14 mm below
+shell = net.lattice(deep, .7, unit="bcc", layers=lambda p, n: 1 + (n[:, 2] < -.5), rim=1.6)
+shell.save("shell.3mf")
+```
+
+Cell maps need faces with two directions. A shoe, a helmet or a grip closes on itself, and rows on it would run together in a point. `wrap` shrinks a box of cells onto the body instead, so rows only turn at its eight corners.
+
+* `pick` keeps part of the net. With a body, the new border lies on its surface and is smooth; `rim` puts a band along it.
+* `lattice` fills the space between the net and a second surface with any strut cell. Depth, layers and radius can change from place to place; where the number of layers changes, posts hold the ends.
+* It is meant for shapes like a foot, a head or a grip. Holes and thin arms make the net fold, which is an error. Only struts can follow it, not walls.
+* This is a beta feature: names and defaults may change. The shoe in the viewer is made with it: [examples/shoe.py](../examples/shoe.py).
+
+## From a person to a part (beta)
+
+```python
+import numpy as np, fieldkit as fk
+
+# 1. A size that is set at points: small cells under heel and ball, larger ones elsewhere
+sole = fk.box(240, 80, 20, round=8)
+cell = fk.anchors([(-90, 0, 0, 9, 70), (60, 0, 0, 10, 80)], 20)                 # x, y, z, value, range
+struts = fk.voronoi(sole, cell, .9, clip="conforming", relax=1)                 # with a net on the surface, so that no strut ends free
+
+# 2. A body from measured points; then its shape is changed so that marks land on marks
+points = np.random.default_rng(0).normal(size=(20000, 3)); points *= 30 / np.linalg.norm(points, axis=1, keepdims=True)
+scan = fk.from_points(points)                                                   # or a file: fk.from_points("scan.ply")
+a = np.array([(-120, 0, 0), (120, 0, 0), (0, -40, 0), (0, 40, 0), (0, 0, 10)]); b = a * (1.05, 1.1, 1)
+wider = fk.morph(a, b).struts(struts)                                           # cells stretch, struts keep their thickness
+
+# 3. A mesh from elsewhere: put right, and with fewer triangles
+m = scan.mesh(1.).repair(); print(m.repaired); m.simplify(count=5000).save("scan.ply")
+```
+
+The whole way from two scans to a pair of shoes is one command, with separate room for each foot: [examples/custom_shoe.py](../examples/custom_shoe.py). It takes about 3 seconds for a foot and writes a 3MF for each side and a report with sizes and fit.
+
+| Step | Function | Measured, on made-up feet of known shape |
+|---|---|---|
+| Photos to points | `fk.photos.solid("photos/")`, with a printed sheet of markers for size and floor. Needs `pip install "fieldkit[photos]"` and an NVIDIA card | 42 calculated pictures: 55 s; points off by 0.15 mm on average |
+| Points to a body | `fk.from_points` | 0.02 mm on average for a small part with noise of 0.05 mm |
+| In place, and sizes | `fk.foot.stand(scan, "left")`, `fk.foot.measure(foot)` | from a scan with noise of 0.3 mm: all eight sizes within 1 mm |
+| A last fitted to it | `fk.foot.fit(last, foot, width=2, toes=6)` | 0.1 mm on average, 99 % within 0.5 mm |
+| Everything built around the last | `fit(...).struts(shoe)`, or `fit(...)(body)` for walls, which stretch too | the shoe stays in one piece |
+
+* **No real foot, camera or shoe was involved so far.** The numbers show that the calculation is right, not that a shoe fits. Look at every scan and every result.
+* From photos the sole of a standing foot cannot be seen. It is closed flat, so the height of the arch is not known and girths come out up to 2 % too large. Smooth bare skin gives few points; a patterned sock or marks from a washable pen help.
+* `fk.edges(body, radius)` runs struts along sharp edges, as a frame for a lattice.
+* A minimal surface follows a foot when its z is the distance from it: `fk.gyroid(10, .8, space=fk.vector(fk.pos.x, fk.pos.y, foot.field))`.
+* What a pressure mat measured sets sizes through [`field_from_points`](modelling.md#fields-from-data).
+
+**Compared with SuperDesigner and PollyAlign** ([what their maker says about them](https://www.pollypolymer.com/en/technology/software), read in December 2026; not tried here):
+
+| They offer | Here |
+|---|---|
+| more than 13 lattice cells | 27 in `make_lattice`, each in four modes |
+| Voronoi and Weaire–Phelan structures | `voronoi`; `make_lattice("weaire_phelan", ...)` |
+| control nodes for thickness and density | `anchors`, or any field |
+| closed solid models | every mesh is closed; `connections` tells whether it is one piece |
+| mesh repair, feature edges, a chosen number of faces, conversion | `Mesh.repair`, `edges`, `simplify(count=)`; STL, OBJ, PLY, STEP, 3MF |
+| a foot from photos in 30 seconds | `photos`: about a minute, and only with a computer that has an NVIDIA card |
+| a last and sole deformed to the foot, each side on its own | `foot.fit`, with room for each side |
+| TPMS for local control of loads | any minimal surface with a thickness from a field |
+| orders sent to a factory | not part of this: a script writes the 3MF and a report |
+| windows to click in, records of customers | not part of this |
 
 ## Surfaces and patterns without a repeating cell
 

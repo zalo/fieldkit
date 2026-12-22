@@ -1,4 +1,5 @@
-"""The 26 lattices of make_lattice in their four modes: complements, sizes, fill, repetition, separate spaces, files and cell maps."""
+"""The 27 lattices of make_lattice in their four modes: complements, sizes, fill, repetition, separate spaces, files and cell maps."""
+import math
 import numpy as np, pytest
 import fieldkit as fk
 from fieldkit.suite import MODES
@@ -84,8 +85,22 @@ def test_known_shapes():
 
 
 def test_names_and_messages():
-    assert len(KINDS) == 26 and np.array_equal(fk.make_lattice("Kelvin Cell Beam", 9)(P), fk.make_lattice("kelvin", 9)(P)); import fieldkit.lattice as L; assert L.tpms is fk.tpms
+    assert len(KINDS) == 27 and np.array_equal(fk.make_lattice("Kelvin Cell Beam", 9)(P), fk.make_lattice("kelvin", 9)(P)); import fieldkit.lattice as L; assert L.tpms is fk.tpms
     for k in ("Gyroid TPMS", "Truncated Octahedral Beam", "Spinoidal Noise", "Split P TPMS", "BCC Foam", "Cubic Double Beam", "Square Reinforced Honeycomb"): fk.make_lattice(k)
     for a, k, text in ((("cube",), {}, "choose from"), (("gyroid", 8, 1), {}, "no size"), (("bcc", 8, 1, "hollow"), {}, "mode is"), (("bcc", 8, 1, "thin"), dict(wall=1), "completely"), (("bcc", 8, 1), dict(wall=.2), "thin and twin"), (("bcc", 8, 1), dict(density=.2), "one of"), (("bcc",), dict(density=1.2), "fraction"), (("bcc", 8, 1, "thin"), dict(density=.6), "cannot reach"), (("gyroid", 8, 1, "thin"), dict(wall=.2), "same")):
         with pytest.raises(ValueError, match=text): fk.make_lattice(*a, **k)
     d = fk.ramp(fk.z, -20, 20, .2, .5); assert np.allclose(fk.make_lattice("gyroid", 8, mode="thin", density=d)(P), fk.gyroid(8, density=d)(P), atol=1e-5) and np.array_equal(fk.make_lattice("gyroid", 8, mode="twin", density=1 - d)(P) < 0, fk.gyroid(8, density=d)(P) > 0)
+
+
+@pytest.mark.parametrize("kind", list(fk.LATTICES))
+def test_prints_the_way_the_table_says(kind):
+    """LATTICES[kind].up: no fault inside a block that stands on the plate, for the largest cell given, and faults for the kind that has no direction"""
+    k = fk.LATTICES[kind]; c = k.fdm or 5.; turn = dict(flat=lambda b: b, edge=lambda b: b.rotate(-45, "x"), corner=lambda b: b.rotate(math.degrees(math.atan(2 ** .5)), "y").rotate(45, "z"), side=lambda b: b.rotate(90, "y"))[k.up or "flat"]; up = dict(flat=(0, 0, 1), edge=(0, 1, 1), corner=(1, 1, 1), side=(1, 0, 0))[k.up or "flat"]
+    size, thin = max(k.size * c, .9) if k.size else None, k.usual == "thin"; r = fk.printable(fk.make_lattice(kind, c, size, k.usual, wall=max(k.wall * c, .5) if thin else None) & turn(fk.box(4 * c, 4 * c, 3 * c)), how="layers", up=up); inside = turn(fk.box(2.4 * c, 2.4 * c, 9 * c))
+    assert any(f[0] != "thin" and inside(np.array([f[1:4]], "f4"))[0] < 0 for f in r.faults) == (k.up is None), r
+
+
+def test_weaire_phelan_is_the_voronoi_net_of_its_points():
+    from scipy.spatial import Voronoi
+    a = np.array([(0, 0, 0), (.5, .5, .5), (.25, 0, .5), (.75, 0, .5), (.5, .25, 0), (.5, .75, 0), (0, .5, .25), (0, .5, .75)]); v = Voronoi(np.concatenate([a + o for o in np.ndindex(5, 5, 5)]) - 2); E = {tuple(sorted(e)) for r in v.ridge_vertices if -1 not in r for e in zip(r, r[1:] + r[:1])}; s = v.vertices[np.array(sorted(E))]; s = s[(np.abs(s) < 1.2).all((1, 2)) & (np.linalg.norm(s[:, 0] - s[:, 1], axis=1) > 1e-6)] * 10
+    p = np.random.default_rng(0).uniform(-5, 5, (1500, 3)); e = s[:, 1] - s[:, 0]; w = np.clip(((p[:, None] - s[:, 0]) * e).sum(2) / (e * e).sum(1), 0, 1); d = np.linalg.norm(p[:, None] - s[:, 0] - w[..., None] * e, axis=2).min(1); assert np.abs(fk.make_lattice("weaire_phelan", 10, 1.)(p) - d + .5).max() < 1e-4

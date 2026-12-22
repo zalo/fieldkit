@@ -26,6 +26,9 @@ from .stochastic import voronoi
 from .foam import foam
 from .printing import printable, orient, struts, Struts
 from .supports import supports, Supports
+from .quads import wrap, Quads
+from .fit import anchors, morph, from_points, edges
+from . import foot, photos
 from .phasor import oriented_cells, fibres
 from .conform import CellMap, cells_on, cells_between
 from .file import save, load, Document

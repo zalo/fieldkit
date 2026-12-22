@@ -1,4 +1,4 @@
-"""One function for 26 lattices, each in four modes.
+"""One function for 27 lattices, each in four modes.
 
     part = shell | (fk.make_lattice("gyroid", 8, .8, "thin") & part)      # kind, cell, size, mode
     pads = fk.make_lattice("octet", 10, 1.2)                              # struts 1.2 mm thick
@@ -19,8 +19,10 @@ MODES = ("solid", "inverse", "thin", "twin")
 
 class Kind(NamedTuple):
     """family: sheet, noise, beam, sphere, honeycomb or foam;  usual: the mode in which it is mostly used;  size: default size in cells (None: has none);  wall: default wall of thin and twin in cells
-    period: size of the repeating box in cells;  what: the shape in words;  same: another kind with the same shape"""
-    family: str; usual: str; size: float; wall: float; period: tuple; what: str; same: str = None
+    period: size of the repeating box in cells;  what: the shape in words;  same: another kind with the same shape
+    up: how the cell stands when the usual mode prints best in filament without supports: flat, edge, corner or side (None: it does not)
+    fdm: the largest cell tried that prints that way, in mm (5 or 10); see docs/printing.md"""
+    family: str; usual: str; size: float; wall: float; period: tuple; what: str; same: str = None; up: str = None; fdm: float = 0.
 
 
 _1, _3 = (1., 1., 1.), (1., 3 ** .5, 1.)
@@ -34,10 +36,13 @@ LATTICES = {
     "cubic": _beam("edges of the cube"), "bcc": _beam("corners to the middle"), "fcc": _beam("corners to the middles of the faces"), "octet": _beam("fcc, and the octahedron between the middles of the faces"),
     "kelvin": _beam("edges of truncated octahedra that fill space"), "truncated_octahedral": _beam("the same network as kelvin", "kelvin"), "truncated_cubic": _beam("edges of truncated cubes, eight equal sides on each face"),
     "fluorite": _beam("bonds of CaF2: corners and middles of the faces to the middles of the eight small cubes"), "isotruss": _beam("bcc, cubic, and a second cubic through the middle"), "reentrant": _beam("columns linked by struts that lean back; gets wider when pulled along z"),
+    "weaire_phelan": _beam("edges of the foam of Weaire and Phelan, with flat walls: cells of 12 and 14 sides, eight to a period, which is `cell`")._replace(size=.075, wall=.025),
     "cubic_double": _beam("two cubic networks, half a cell apart, that do not touch"),
     "cubic_sphere": Kind("sphere", "solid", 1.1, .08, _1, "a ball in every cell, larger than the cell, so that neighbours merge"),
     "hexagonal_honeycomb": _wall("honeycomb", "hexagonal tubes; cell: between opposite walls", .1, _3), "square_honeycomb": _wall("honeycomb", "square tubes", .1), "triangular_honeycomb": _wall("honeycomb", "triangular tubes; cell: side of a triangle", .1, _3),
     "square_reinforced_honeycomb": _wall("honeycomb", "square tubes with both diagonals", .07), "cubic_foam": _wall("foam", "closed boxes: walls in the three planes of the cube's faces", .08), "bcc_foam": _wall("foam", "closed tetrahedra: walls in the six planes through opposite edges of the cube", .05)}
+for _up, _fdm, _k in (("flat", 10.0, "gyroid schwarz diamond split_p neovius octet kelvin truncated_octahedral truncated_cubic cubic_sphere hexagonal_honeycomb square_honeycomb triangular_honeycomb square_reinforced_honeycomb bcc_foam"), ("flat", 5.0, "weaire_phelan lidinoid iwp cubic cubic_double"), ("edge", 10.0, "bcc fluorite isotruss cubic_foam"), ("corner", 10.0, "fcc"), ("side", 10.0, "reentrant")):   # judged layer by layer, see docs/printing.md; tests/test_lattice_suite.py repeats it
+    for _n in _k.split(): LATTICES[_n] = LATTICES[_n]._replace(up=_up, fdm=_fdm)
 # walls that are whole planes: how often they come per cell along x, y and z
 PLANES = {"square_honeycomb": [(1, 0, 0), (0, 1, 0)], "square_reinforced_honeycomb": [(1, 0, 0), (0, 1, 0), (1, 1, 0), (1, -1, 0)], "triangular_honeycomb": [(0, 2, 0), (1, 1, 0), (1, -1, 0)],
           "cubic_foam": [(1, 0, 0), (0, 1, 0), (0, 0, 1)], "bcc_foam": [(1, 1, 0), (1, -1, 0), (1, 0, 1), (1, 0, -1), (0, 1, 1), (0, 1, -1)]}
@@ -114,7 +119,7 @@ def _named(kind):
 
 
 def make_lattice(kind="gyroid", cell=10., size=None, mode="solid", wall=None, density=None, space=None, seed=0):
-    """A lattice that fills all of space, to be intersected with a part. LATTICES lists the 26 kinds with their family, usual mode and shape.
+    """A lattice that fills all of space, to be intersected with a part. LATTICES lists the 27 kinds with their family, usual mode and shape.
 
     cell     size of the repeating cell: a number, (x, y, z), a parameter, a field, or a cell map (cells_on, cells_between)
     size     in mm, a number, parameter or field: diameter of struts and balls, thickness of the walls of honeycombs and foams. Minimal surfaces and noise have no size of their own: for them it is the

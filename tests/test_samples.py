@@ -2,6 +2,7 @@
 import importlib.util, sys
 from pathlib import Path
 import numpy as np, pytest
+import fieldkit as fk
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -59,3 +60,20 @@ def test_bicycle_parts_fit_the_frame(samples):
     """Wheels, fork, cranks, chain and saddle meet the frame at its mounts and run through it nowhere"""
     import bike_parts as P
     f = samples.bike(); b = P.parts(); v = b.mesh(3.).verts; d = f(v); assert d.min() > -1. and (d < .3).sum() > 50; lo, hi = b.box(); assert abs(lo[2] - P.B.GROUND) < 1 and 1600 < hi[0] - lo[0] < 1750
+
+
+def test_pads(samples):
+    """One piece of whole pads; ribs are thinner where the foot presses; and next to nothing hangs over"""
+    b = samples.pads(); r = fk.printable(b, how="layers"); assert b.connections(h=.35).whole and not r.counts["island"] and max((f[4] for f in r.faults), default=0) < 1.2
+    fill = lambda x, y: (b(np.random.default_rng(0).uniform((x - 10, y - 10, 2), (x + 10, y + 10, 4), (60000, 3)).astype("f4")) < 0).mean(); assert fill(0, 30) < .85 * fill(0, 110)
+
+
+def test_shoe(samples):
+    """One piece around the foot, which has its room, on a smooth edge"""
+    import shoe as S
+    b = samples.shoe(); foot = S.last(); m = b.mesh(.6); d = foot(m.verts); assert d.min() > -2.5 and m.pieces() == 1 and 180 < m.volume / 1000 < 330; assert (b.set(thicker=.3).mesh(.8).volume > 1.2 * b.mesh(.8).volume)
+
+
+def test_sole(samples):
+    """One piece at both ends of the slider; more struts to the volume under heel and ball than under the arch"""
+    b = samples.sole(); assert all(b.set(strut=s).connections(h=.35).whole for s in (.6, 1.4)); fill = lambda x: (b(np.random.default_rng(0).uniform((x - 14, -14, -14), (x + 14, 14, -4), (60000, 3)).astype("f4")) < 0).mean(); assert min(fill(28), fill(190)) > 1.4 * fill(100)

@@ -67,7 +67,7 @@ Ranked by use for design without a screen, by programs and agents, and for breat
 | | Gap | nTop blocks | Why it matters here | Use | Effort | How to add it |
 |---:|---|---|---|---|---|---|
 | 1 | Buckling, and beam elements for strut lattices | Buckling Analysis, FE Lattice Mesh, Beam Attribute, Lattice Domain | Thin struts and walls give way sideways long before the material breaks. Today `study` can call such a lattice safe | high | medium | `struts()` already gives nodes, pairs and radii: a frame model with SciPy yields stress, buckling load and vibration of a lattice at little cost. Then the same search for eigenvalues on the grid, for gyroids and ribs |
-| 2 | Lattices that follow a scan | Cell Map from Quad Mesh, Quadrangulate Mesh, Lattice from Surface Mesh, Graph on Quad Mesh, Warp Cell Map to Body | Braces and sockets start from a scanned limb, but `cells_on` accepts CAD faces only | high | medium | The flattening that joins several CAD faces works on triangles. Let it take a chosen patch of a mesh |
+| 2 | Lattices that follow a scan (struts: beta, `wrap`, `morph`) | Cell Map from Quad Mesh, Quadrangulate Mesh, Lattice from Surface Mesh, Graph on Quad Mesh, Warp Cell Map to Body | Braces and sockets start from a scanned limb, but `cells_on` accepts CAD faces only; `wrap` (beta) lays struts around a whole scan, but walls and TPMS cannot follow it yet | high | medium | The flattening that joins several CAD faces works on triangles. Let it take a chosen patch of a mesh |
 | 3 | Stress and movement as goal or limit | Stress and Displacement Response, Stress and Displacement Constraint, Design Response Constraint | `topology` and `grade` only know stiffness. A part that must not break or bend too far is found by trial | high | medium | Displacement needs one more solution per step; stress an averaged maximum and its derivative |
 | 4 | Overhang rule in any direction, with chosen support regions | Overhang Constraint | The angle can be set (`printed="+z", angle=35`), and material grows below loaded and kept regions that hang in the air. Layers can only grow along an axis | medium | small | Turn the grid for directions off the axes; let chosen regions count as support |
 | 5 | Search over parameters | Parameter Optimization with its goals, limits and history | Agents repeat this loop by hand: change, solve, compare | high | small | One call that takes parameters, a goal and limits, runs a grid or a SciPy search, keeps every result, and can stop early |
@@ -267,7 +267,7 @@ Blocks with the same purpose and the same answer share a row. `part`, `a` and `b
 
 | nTop block | What it is for | fieldkit | How, or what is missing |
 |---|---|---|---|
-| Lattice from Surface Mesh, Lattice from Volume Mesh | struts along the edges of a mesh | partly | `beams(points, edges, r)` with own arrays of edges |
+| Lattice from Surface Mesh, Lattice from Volume Mesh | struts along the edges of a mesh | partly | `beams(points, edges, r)` with own arrays of edges; `wrap(body).lattice(...)` (beta) for layers of cells around a body |
 
 **Stochastic**, https://docs.ntop.com/Product-Documentation/ntop/block-documentation/blocks/lattices/stochastic
 
@@ -290,7 +290,7 @@ Blocks with the same purpose and the same answer share a row. `part`, `a` and `b
 | Graph from Line Segments, Lattice from Graph | lattice from own struts | yes | `beams(nodes, pairs, radius)` |
 | Graph from Mesh Faces, Lattice from Beams | network from a mesh or from a selection | other way | arrays into `beams` |
 | Filter Beams by Length, Filter Beams by Angle, Filter Beams by Connectivity, Filter Beams by Containment, Filter Beams by Thickness, Filter Beams | choose struts by a rule | other way | `struts(lattice)` gives nodes, pairs and radii, `.pick(mask)` keeps the ones you choose |
-| Warp Cell Map to Body | pull a grid of cells onto the surface of any body | missing |  |
+| Warp Cell Map to Body | pull a grid of cells onto the surface of any body | missing | `morph` bends a lattice so that marks land on marks |
 | Lattice Pore Size | largest balls that fit into the pores | missing | `.thickness()` measures walls, not openings |
 
 ### Fields

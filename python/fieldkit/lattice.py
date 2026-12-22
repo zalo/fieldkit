@@ -2,6 +2,7 @@
 
 Lattices fill all of space; intersect them with a body:   part = shell | (fk.gyroid(8, 0.8) & part)"""
 import functools, math
+from itertools import permutations
 import numpy as np
 from . import graph as G
 from .graph import function, lift, op, pos, sqrt, maximum, minimum, norm, vector, where, clip, atan2, sin, cos, Vec3, Value, Function, const
@@ -92,6 +93,9 @@ _h, _q, _c = .5, .25, 1 - .5 ** .5   # _c: where an edge of the cube is cut so t
 FOLDED = {"cubic": [((0, 0, 0), (_h, 0, 0))], "bcc": [((0, 0, 0), (_h, _h, _h))], "fcc": [((0, 0, 0), (_h, _h, 0))], "octet": [((0, 0, 0), (_h, _h, 0)), ((_h, _h, 0), (_h, 0, _h))], "octahedron": [((_h, _h, 0), (_h, 0, _h))],
           "kelvin": [((_h, _q, 0), (_q, _h, 0)), ((_h, _q, 0), (_h, 0, _q))], "rhombic": [((_q, _q, _q), (_h, 0, 0)), ((_q, _q, _q), (_h, _h, _h))], "bcc_cubic": [((0, 0, 0), (_h, _h, _h)), ((0, 0, 0), (_h, 0, 0))], "fcc_bcc": [((0, 0, 0), (_h, _h, 0)), ((0, 0, 0), (_h, _h, _h))],
           "fluorite": [((0, 0, 0), (_q, _q, _q)), ((_h, _h, 0), (_q, _q, _q))], "truncated_cubic": [((_c, 0, 0), (_h, 0, 0)), ((_c, 0, 0), (0, _c, 0))], "cubic_double": [((0, 0, 0), (_h, 0, 0)), ((_h, _h, _h), (_h, _h, 0))], "isotruss": [((0, 0, 0), (_h, _h, _h)), ((0, 0, 0), (_h, 0, 0)), ((_h, _h, _h), (_h, _h, 0))]}
+# mirror planes, but only the three turns about the diagonal: edges between the cells of the points (0,0,0), (1/2,1/2,1/2), (1/4,0,1/2) ... (A15), as a foam with flat walls has them
+FOLDED["weaire_phelan"] = [((0, 0, .3125), (0, .15625, .3125)), ((0, .15625, .3125), (0, _q, _h)), ((0, .15625, .3125), (5 / 24,) * 3), ((0, _q, _h), (.1875, .34375, _h)), ((.1875, .34375, _h), (.1875, _h, _h)), ((.1875, .34375, _h), (7 / 24,) * 3), ((5 / 24,) * 3, (7 / 24,) * 3)]
+def _turns(kind): return [(0, 1, 2), (1, 2, 0), (2, 0, 1)] if kind == "weaire_phelan" else list(permutations(range(3)))
 OPEN = {"diamond": ([(0, 0, 0), (.5, .5, 0), (.5, 0, .5), (0, .5, .5), (.25, .25, .25), (.75, .75, .25), (.75, .25, .75), (.25, .75, .75)], [(4, 0), (4, 1), (4, 2), (4, 3), (5, 1), (6, 2), (7, 3), (5, (1, 1, 0)), (6, (1, 0, 1)), (7, (0, 1, 1)), (5, (1, .5, .5)), (5, (.5, 1, .5)), (6, (1, .5, .5)), (6, (.5, .5, 1)), (7, (.5, 1, .5)), (7, (.5, .5, 1))])}
 def _reentrant(top=.85):
     """Columns at the corners and in the middle of the cell, others half a cell higher at the middles of its sides, and struts from the ends of the first back to the ends of the second."""
@@ -109,19 +113,19 @@ def _segments(q, segs):
 def strut_lattice(kind="bcc", cell=10., radius=.5, node=None, space=None):
     """Round struts along the edges of a repeating cell.
 
-    kind    cubic, bcc, fcc, octet, octahedron, kelvin, rhombic, bcc_cubic, fcc_bcc, fluorite, truncated_cubic, cubic_double, isotruss, reentrant, diamond, or your own cell as (points in 0..1, pairs)
+    kind    cubic, bcc, fcc, octet, octahedron, kelvin, rhombic, bcc_cubic, fcc_bcc, fluorite, truncated_cubic, cubic_double, isotruss, reentrant, weaire_phelan, diamond, or your own cell as (points in 0..1, pairs)
     cell    a number, (x, y, z), a field, or a cell map (cells_on, cells_between), which gives straight beams between points of the true surface
     radius  a number or a field;  node: radius of a ball at every joint"""
     if isinstance(cell, CellMap):
         if space is not None or node is not None: raise ValueError("space and node cannot be combined with a cell map")
         return cell.clip(cell.struts(_unit(kind), radius).named(f"{kind if isinstance(kind, str) else 'strut'} lattice"))
-    if space is None and isinstance(kind, str) and kind in FOLDED and not isinstance(cell, (tuple, list)):
+    if space is None and isinstance(kind, str) and kind in FOLDED and kind != "weaire_phelan" and not isinstance(cell, (tuple, list)):
         q = pos / cell; f = abs(q - G.round_(q)); a, b, c = f; x, z = maximum(a, maximum(b, c)), minimum(a, minimum(b, c)); f = vector(x, a + b + c - x - z, z); segs = FOLDED[kind]; ends = [p for s in segs for p in s]; unit, size = f, cell
         d = _segments(unit, segs) * size
     else:
         size = 1.; c = np.array(cell, float) if isinstance(cell, (tuple, list)) else None; q = _space(space); q = q / (lift(c.tolist()) if c is not None else cell)
         if isinstance(kind, str) and kind in FOLDED:
-            f = abs(q - G.round_(q)); from itertools import permutations; segs = sorted({tuple(sorted((tuple(np.array(a)[list(p)].tolist()), tuple(np.array(b)[list(p)].tolist())))) for a, b in FOLDED[kind] for p in permutations(range(3))})
+            f = abs(q - G.round_(q)); segs = sorted({tuple(sorted((tuple(np.array(a)[list(p)].tolist()), tuple(np.array(b)[list(p)].tolist())))) for a, b in FOLDED[kind] for p in _turns(kind)})
         else:
             f = q - G.floor(q); P, E = OPEN[kind] if isinstance(kind, str) else kind; get = lambda i: np.asarray(P[i] if np.ndim(i) == 0 else i, float); segs = _around([(get(i), get(j)) for i, j in E], c)
         ends = [p for s in segs for p in s]
@@ -137,10 +141,10 @@ def _unit(kind):
     """All struts of one cell, as pairs of points in 0..1."""
     if not (isinstance(kind, str) and kind in FOLDED):
         P, E = OPEN[kind] if isinstance(kind, str) else kind; get = lambda i: tuple(float(c) for c in (P[i] if np.ndim(i) == 0 else i)); return [(get(i), get(j)) for i, j in E]
-    from itertools import permutations, product
+    from itertools import product
     r = set()
     for a, b in FOLDED[kind]:
-        for p in permutations(range(3)):
+        for p in _turns(kind):
             for f in product((0, 1), repeat=3): g = lambda q: tuple(1 - q[k] if f[i] else q[k] for i, k in enumerate(p)); r.add(tuple(sorted((g(a), g(b)))))
     r, ends = sorted(r), {}
     for s in r:   # halves that meet in the middle of a straight strut become one

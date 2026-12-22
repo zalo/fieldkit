@@ -44,11 +44,11 @@ def test_wall_thickness_and_density(kind):
 
 @pytest.mark.parametrize("kind", [*fk.FOLDED, "diamond"])
 def test_struts_repeat_and_match_plain_segments(kind):
-    from fieldkit.lattice import FOLDED, OPEN, _around
-    from itertools import permutations, product
+    from fieldkit.lattice import FOLDED, OPEN, _around, _turns
+    from itertools import product
     b = fk.strut_lattice(kind, 8, .7); p = R.uniform(-9, 9, (4000, 3)); assert np.abs(b(p) - b(p + [8, -8, 16])).max() < 1e-4; c = fk.strut_lattice(kind, (8, 8, 8), .7); assert np.abs(b(p) - c(p)).max() < 1e-4   # folded and written-out forms agree
     if kind in FOLDED:
-        S = [(np.array(a)[list(q)] * s, np.array(e)[list(q)] * s) for a, e in FOLDED[kind] for q in permutations(range(3)) for s in map(np.array, product((1, -1), repeat=3))]; u = p / 8 - np.round(p / 8); d = np.full(len(p), 9.)
+        S = [(np.array(a)[list(q)] * s, np.array(e)[list(q)] * s) for a, e in FOLDED[kind] for q in _turns(kind) for s in map(np.array, product((1, -1), repeat=3))]; u = p / 8 - np.round(p / 8); d = np.full(len(p), 9.)
         for a, e in S:
             for o in product((-1, 0, 1), repeat=3): v = u - a - o; w = e - a; t = np.clip(v @ w / (w @ w), 0, 1); d = np.minimum(d, np.linalg.norm(v - t[:, None] * w, axis=1))
         assert np.abs(b(p) - (d * 8 - .7)).max() < 1e-4

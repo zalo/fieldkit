@@ -196,6 +196,44 @@ def read_obj(path):
         if l.startswith("v "): v.append(l.split()[1:4])
         elif l.startswith("f "): q = [int(w.split("/", 1)[0]) for w in l.split()[1:]]; q = [i - 1 if i > 0 else len(v) + i for i in q]; f += [(q[0], q[k], q[k + 1]) for k in range(1, len(q) - 1)]
     return np.array(v, "f4").reshape(-1, 3), np.array(f, "u4").reshape(-1, 3)
+def read_ply(path):
+    """(points, triangles, columns of the points by name) of a PLY file, text or binary; triangles are empty for a cloud of points"""
+    b = Path(path).read_bytes(); e = b.find(b"end_header"); e = b.find(b"\n", e) + 1
+    if b[:3] != b"ply" or not e: raise ValueError(f"{path} is not a PLY file")
+    T = dict(char="i1", int8="i1", uchar="u1", uint8="u1", short="i2", int16="i2", ushort="u2", uint16="u2", int="i4", int32="i4", uint="u4", uint32="u4", float="f4", float32="f4", double="f8", float64="f8"); parts = []; kind = "ascii"
+    for l in b[:e].decode("latin1").splitlines():
+        w = l.split()
+        if w[:1] == ["format"]: kind = w[1]
+        elif w[:1] == ["element"]: parts.append((w[1], int(w[2]), []))
+        elif w[:1] == ["property"]: parts[-1][2].append((w[-1], w[2], w[3]) if w[1] == "list" else (w[-1], w[1]))
+    d = b[e:]; o = 0; col, tris = {}, np.zeros((0, 3), "u4"); end = ">" if "big" in kind else "<"; words = d.split() if kind == "ascii" else None
+    fan = lambda f: [(f[0], f[k], f[k + 1]) for k in range(1, len(f) - 1)]
+    for name, n, props in parts:
+        flat = all(len(p) == 2 for p in props)
+        if flat and words is None: a = np.frombuffer(d, np.dtype([(p[0], end + T[p[1]]) for p in props]), n, o); o += a.nbytes; q = {p[0]: a[p[0]] for p in props}
+        elif flat: a = np.array(words[o:o + n * len(props)], float).reshape(n, -1); o += n * len(props); q = {p[0]: a[:, i] for i, p in enumerate(props)}
+        else:
+            if words is None and n and len(props) == 1:   # usual case: all faces are triangles
+                r = np.dtype([("n", end + T[props[0][1]]), ("v", end + T[props[0][2]], 3)]); a = np.frombuffer(d, r, n, o) if o + n * r.itemsize <= len(d) else None
+                if a is not None and (a["n"] == 3).all(): o += a.nbytes; tris = a["v"].astype("u4") if name == "face" else tris; continue
+            f = []
+            for _ in range(n):
+                for p in props:
+                    if words is None: get = lambda t, m: np.frombuffer(d, end + T[t], m, o).tolist(); step = lambda t, m: m * np.dtype(T[t]).itemsize
+                    else: get = lambda t, m: [float(x) for x in words[o:o + m]]; step = lambda t, m: m
+                    if len(p) == 2: o += step(p[1], 1); continue
+                    k = int(get(p[1], 1)[0]); o += step(p[1], 1); v = get(p[2], k); o += step(p[2], k)
+                    if name == "face" and p[0] in ("vertex_indices", "vertex_index"): f += fan([int(x) for x in v])
+            if name == "face": tris = np.array(f, "u4").reshape(-1, 3)
+            continue
+        if name == "vertex": col = q
+    if not all(k in col for k in "xyz"): raise ValueError(f"{path} has no points with x, y and z")
+    return np.stack([col[k] for k in "xyz"], 1).astype("f4"), tris, col
+def read_mesh(path):
+    """Points and triangles of an STL, OBJ or PLY file"""
+    q = str(path).lower(); v, t = (read_obj if q.endswith(".obj") else (lambda p: read_ply(p)[:2]) if q.endswith(".ply") else read_stl)(path)
+    if not len(t): raise ValueError(f"{path} has no triangles" + ("; fk.from_points makes a body from points" if len(v) else ""))
+    return v, t
 def read_stl(path):
     b = Path(path).read_bytes()
     if b[:5] == b"solid" and b"facet" in b[:1000]: v = np.array([l.split()[1:4] for l in b.decode("latin1").splitlines() if l.strip().startswith("vertex")], "f4")

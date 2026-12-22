@@ -27,6 +27,7 @@ classifiers = [
 cad = ["build123d>=0.15"]
 gpu = ["wgpu>=0.24"]
 torch = ["torch"]
+photos = ["pycolmap-cuda12>=4; platform_system == 'Linux'", "opencv-contrib-python-headless"]
 wasm = ["ziglang>=0.15"]
 test = ["pytest", "lib3mf", "lxml", "trimesh"]
 dev = ["fieldkit[cad,gpu,torch,wasm,test]"]

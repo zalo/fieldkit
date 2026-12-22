@@ -5,6 +5,8 @@ fieldkit 0.1.0. Written by `tools/api_docs.py` from the docstrings: do not edit 
 * [Bodies](#bodies)
 * [Loose pieces and thin necks](#loose-pieces-and-thin-necks)
 * [Checks for printing without supports](#checks-for-printing-without-supports)
+* [Lattices around a whole body (beta)](#lattices-around-a-whole-body-beta)
+* [Scans, anchor points and changes of shape (beta)](#scans-anchor-points-and-changes-of-shape-beta)
 * [Tree supports (beta)](#tree-supports-beta)
 * [Foams that carry themselves](#foams-that-carry-themselves)
 * [Solids and profiles](#solids-and-profiles)
@@ -339,6 +341,120 @@ The struts of a lattice as numbers: nodes (n, 3), pairs (m, 2), radius (m, 2) at
 
   The best directions of printing, best first: a list of checks (see `.up`, `.score`). It tries the axes, the diagonals and directions all round.
 
+## Lattices around a whole body (beta)
+
+Names and defaults may change.
+
+### `wrap`
+
+```text
+fk.wrap(part, size=8.0, rounds=80)
+```
+
+A net of four-sided cells, about `size` mm wide, around a body: a box that shrinks onto it. For shapes like a foot, a head or a grip; a body with holes or thin arms gets folds, which is an error. Beta.
+
+### `Quads`
+
+Four-sided cells on a surface. verts (n, 3), quads (m, 4), normals (n, 3) pointing outwards.
+
+```text
+pick(keep)     only the cells whose middle passes: a body (what lies inside it; the border then follows its surface) or a function of points
+lattice(...)   struts in one or more layers between the net and a second surface
+border         edges at which cells are missing
+```
+
+* **`.pick`** `(keep, smooth=True)`
+
+  Part of the net. smooth: with a body, the points of the new border move onto its surface, so that an opening gets a clean edge instead of steps
+
+* **`.outer`** `(depth)`
+
+  Points of the second surface: depth in mm along the normals, a number, one per point, or a function of (points, normals) that may also return whole points (n, 3).
+
+* **`.struts`** `(depth, unit='bcc', layers=1, skin='grid', posts=False)`
+
+  The struts as numbers: nodes (n, 3), pairs (m, 2) and layer 0..1 of every node, 0 on the net. See lattice.
+
+* **`.lattice`** `(depth, radius=0.8, unit='bcc', layers=1, skin='grid', posts=False, rim=None, name='net')`
+
+  Struts between the net and a second surface.
+
+  ```text
+  depth    how far away that is, in mm: a number, or a function of (points, normals), which may also return the points themselves
+  radius   of the struts: a number, or a function of (points, layer), with layer from 0 on the net to 1 outside
+  unit     a kind of strut_lattice, such as "bcc" (gives way) or "octet" (stiff), your own (nodes in 0..1, pairs), or None for the skins only
+  layers   of cells: a number, or a function of (points, normals), so that a sole gets more than an upper
+  skin     net on both faces: "grid", "x" with one diagonal, "cross" with both, or None
+  posts    struts straight through at every node of the net: much stiffer when pressed
+  rim      radius of the band along open borders
+  ```
+
+## Scans, anchor points and changes of shape (beta)
+
+Names and defaults may change.
+
+### `anchors`
+
+```text
+fk.anchors(points, other, name='anchors')
+```
+
+A field for a cell size, a radius or a wall that is set at points and fades to `other` around them.
+
+```text
+points   rows (x, y, z, value, range): the value at the point, and the distance in mm at which nothing of it is left
+other    the value far from all points: a number, a parameter or a field
+
+    cell = fk.anchors([(25, 0, 0, 6, 45), (190, 5, 0, 7, 50)], 14)       # small cells under heel and ball
+    sole = fk.voronoi(body, cell, .9, clip="conforming")
+```
+
+### `morph`
+
+```text
+fk.morph(a, b, smooth=0.0)
+```
+
+A smooth change of shape that takes the points `a` exactly to the points `b` (thin-plate spline). Far away it goes over into a straight stretch and turn.
+
+```text
+    m = fk.morph(last_marks, foot_marks);  wider = m(last)                # a body
+    shoe = m.struts(standard)                                            # a body of struts, which keep their thickness;  m.points(P) for points
+
+smooth   for marks that are not exact: larger numbers follow them less closely (0: exactly)
+```
+
+Changing a body stretches everything in it, walls too. Distances stay on the safe side: offsets of the result are a little smaller than asked for, by the stretch (`.stretch`).
+
+### `from_points`
+
+```text
+fk.from_points(points, normals=None, detail=None, stray=4.0, name='scan')
+```
+
+A closed body from the points of a scan (Poisson reconstruction). Gaps are closed smoothly, also a large one such as the cut through a leg: cut the body there with a plane.
+
+```text
+points   (n, 3), or a file: PLY, OBJ, or text with columns x y z
+normals  (n, 3), pointing out of the body. Without them they are worked out from the neighbours; the scan must then be free of large gaps between its parts
+detail   mm: size of the smallest details to keep; default: 1.5 times the usual distance between points, at least 1/160 of the size
+stray    leave out points that lie this many times farther from their neighbours than usual (0: keep all)
+```
+
+### `edges`
+
+```text
+fk.edges(part, radius=1.0, angle=40.0, h=None, inset=None, name='edges')
+```
+
+Struts along the sharp edges of a body, as a frame for a lattice such as voronoi(..., clip="conforming").
+
+```text
+angle   an edge counts as sharp when the surface turns by more than this many degrees
+h       size of the triangles on which edges are found (default: 1/150 of the size)
+inset   how far below the surface the middle of the struts lies (default: the radius)
+```
+
 ## Tree supports (beta)
 
 Names and defaults may change. Nothing was printed to confirm them.
@@ -511,7 +627,8 @@ Regular polygon; radius is measured to the corners.
 fk.mesh(verts, tris=None, name=None)
 ```
 
-A closed triangle mesh as a body: mesh("part.stl"), mesh("scan.obj") or mesh(vertices, triangles).
+A closed triangle mesh as a body: mesh("part.stl"), mesh("scan.obj"), mesh("scan.ply") or mesh(vertices, triangles).
+Small holes do no harm. When triangles face different ways, or the inside is out: mesh(Mesh.read("part.stl").repair()).
 
 ### `cad`
 
@@ -606,7 +723,7 @@ fk.strut_lattice(kind='bcc', cell=10.0, radius=0.5, node=None, space=None)
 Round struts along the edges of a repeating cell.
 
 ```text
-kind    cubic, bcc, fcc, octet, octahedron, kelvin, rhombic, bcc_cubic, fcc_bcc, fluorite, truncated_cubic, cubic_double, isotruss, reentrant, diamond, or your own cell as (points in 0..1, pairs)
+kind    cubic, bcc, fcc, octet, octahedron, kelvin, rhombic, bcc_cubic, fcc_bcc, fluorite, truncated_cubic, cubic_double, isotruss, reentrant, weaire_phelan, diamond, or your own cell as (points in 0..1, pairs)
 cell    a number, (x, y, z), a field, or a cell map (cells_on, cells_between), which gives straight beams between points of the true surface
 radius  a number or a field;  node: radius of a ball at every joint
 ```
@@ -730,7 +847,7 @@ Blue-green-yellow colours (viridis) for a value in 0..1, for Body.color.
 
 ### `FOLDED`
 
-`cubic`, `bcc`, `fcc`, `octet`, `octahedron`, `kelvin`, `rhombic`, `bcc_cubic`, `fcc_bcc`, `fluorite`, `truncated_cubic`, `cubic_double`, `isotruss`
+`cubic`, `bcc`, `fcc`, `octet`, `octahedron`, `kelvin`, `rhombic`, `bcc_cubic`, `fcc_bcc`, `fluorite`, `truncated_cubic`, `cubic_double`, `isotruss`, `weaire_phelan`
 
 ## Lattices by name
 
@@ -742,7 +859,7 @@ Blue-green-yellow colours (viridis) for a value in 0..1, for Body.color.
 fk.make_lattice(kind='gyroid', cell=10.0, size=None, mode='solid', wall=None, density=None, space=None, seed=0)
 ```
 
-A lattice that fills all of space, to be intersected with a part. LATTICES lists the 26 kinds with their family, usual mode and shape.
+A lattice that fills all of space, to be intersected with a part. LATTICES lists the 27 kinds with their family, usual mode and shape.
 
 ```text
 cell     size of the repeating cell: a number, (x, y, z), a parameter, a field, or a cell map (cells_on, cells_between)
@@ -759,7 +876,7 @@ space    a mapping of positions such as fk.cylindrical(24, 10);  seed: another n
 
 ### `LATTICES`
 
-`gyroid`, `schwarz`, `diamond`, `lidinoid`, `split_p`, `neovius`, `iwp`, `spinoidal`, `cubic`, `bcc`, `fcc`, `octet`, `kelvin`, `truncated_octahedral`, `truncated_cubic`, `fluorite`, `isotruss`, `reentrant`, `cubic_double`, `cubic_sphere`, `hexagonal_honeycomb`, `square_honeycomb`, `triangular_honeycomb`, `square_reinforced_honeycomb`, `cubic_foam`, `bcc_foam`
+`gyroid`, `schwarz`, `diamond`, `lidinoid`, `split_p`, `neovius`, `iwp`, `spinoidal`, `cubic`, `bcc`, `fcc`, `octet`, `kelvin`, `truncated_octahedral`, `truncated_cubic`, `fluorite`, `isotruss`, `reentrant`, `weaire_phelan`, `cubic_double`, `cubic_sphere`, `hexagonal_honeycomb`, `square_honeycomb`, `triangular_honeycomb`, `square_reinforced_honeycomb`, `cubic_foam`, `bcc_foam`
 
 ## Cells that follow faces
 
@@ -1563,9 +1680,19 @@ A 3MF file. `bodies` are ready to combine, change and save again; `fittings` are
 
   What the mesh is worth for other programs: closed and manifold, pinched points, triangles that cross each other (with places), triangles without area, needles, separate pieces
 
-* **`.simplify`** `(tolerance)`
+* **`.read`** `()`
+
+  The triangles of an STL, OBJ or PLY file as they are
+
+* **`.repair`** `(weld=None)`
+
+  A copy that is worth more to other programs: points closer than `weld` (default: a millionth of the size) become one, double and empty triangles go, all triangles face the same way and outwards, and holes are closed with flat fans. What was done is in `.repaired`.
+  Walls that cross stay as they are; body.mesh(h) of the result makes a clean new surface of those, too.
+
+* **`.simplify`** `(tolerance=None, count=None)`
 
   The same surface with far fewer triangles where it is flat. tolerance: how far it may move, in mm. A closed mesh stays closed, and sharp edges stay sharp.
+  count: at most this many triangles instead, with the smallest tolerance that gets there; it is left in `.tolerance`
 
 * **`.step`** `(name='part', flat=0.002)`
 
@@ -1573,7 +1700,7 @@ A 3MF file. `bodies` are ready to combine, change and save again; `fittings` are
 
 * **`.save`** `(path, name=None)`
 
-  Binary STL, or STEP when the name ends with .step or .stp
+  Binary STL, or by the end of the name: .step or .stp, .obj, .ply. OBJ and PLY keep which triangles share a point; STL does not.
 
 ## Slices
 

@@ -19,11 +19,12 @@ def cad(shape, tol=None, name=None):
 
 
 def mesh(verts, tris=None, name=None):
-    """A closed triangle mesh as a body: mesh("part.stl"), mesh("scan.obj") or mesh(vertices, triangles)."""
+    """A closed triangle mesh as a body: mesh("part.stl"), mesh("scan.obj"), mesh("scan.ply") or mesh(vertices, triangles).
+    Small holes do no harm. When triangles face different ways, or the inside is out: mesh(Mesh.read("part.stl").repair())."""
     if tris is None:
         if hasattr(verts, "verts"): verts, tris = verts.verts, verts.tris
         elif hasattr(verts, "vertices"): verts, tris = verts.vertices, verts.faces
-        else: name = name or str(verts).rsplit("/", 1)[-1].rsplit(".", 1)[0]; verts, tris = (Q.read_obj if str(verts).lower().endswith(".obj") else Q.read_stl)(verts)
+        else: name = name or str(verts).rsplit("/", 1)[-1].rsplit(".", 1)[0]; verts, tris = Q.read_mesh(verts)
     return _body(Q.Source(verts, tris, name=name or "mesh"))
 
 
