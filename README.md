@@ -85,12 +85,15 @@ Each picture opens the sample in the viewer. All of them are made by [examples/w
 </tr>
 <tr>
 <td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=sole"><img src="docs/images/sole.webp" alt="A blue shoe sole of irregular struts, dense under the heel and the ball of the foot"></a><br><b>Sole with anchor points.</b> Voronoi cells are smaller around two anchor points, under heel and ball. A strut runs along the edges.</td>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=fan"><img src="docs/images/fan.webp" alt="A shoe sole whose rows of struts fan out from an orange spot under the heel and one under the ball"></a><br><b>Sole steered by points.</b> Rows of struts fan out from one point under the heel and one under the ball, on the curved surface.</td>
 <td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=socket"><img src="docs/images/socket.webp" alt="A socket for a lower leg with round openings in its grey shell and an orange net along the inside"></a><br><b>Prosthetic socket.</b> The openings follow the surface and close where the load is. Inside, upright struts carry a fine net against the skin.</td>
-<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=cover"><img src="docs/images/cover.webp" alt="A calf-shaped cover of rounded, irregular cells"></a><br><b>Prosthetic cover.</b> The whole wall is one smooth surface with open cells.</td>
 </tr>
 <tr>
+<td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=cover"><img src="docs/images/cover.webp" alt="A calf-shaped cover of rounded, irregular cells"></a><br><b>Prosthetic cover.</b> The whole wall is one smooth surface with open cells.</td>
 <td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=brace"><img src="docs/images/brace.webp" alt="A tapering sleeve of diamond-shaped cells with a slit"></a><br><b>Forearm brace.</b> A contour lattice around an arm, with a slit to put it on.</td>
 <td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=knee"><img src="docs/images/knee.webp" alt="A knee sleeve of triangular ribs with an orange spoked hinge at the side and a blue pattern in front"></a><br><b>Knee sleeve.</b> Spoked hinges at the sides, auxetic sheet in front, triangular ribs elsewhere.</td>
+</tr>
+<tr>
 <td width="33%" valign="top"><a href="https://zalo.github.io/fieldkit/design.html?sample=finger"><img src="docs/images/finger.webp" alt="A finger of three grey shells joined by orange spoked hinges and blue auxetic sheets"></a><br><b>Armoured finger.</b> Plates and the hinges between them, designed as one piece.</td>
 </tr>
 </table>

@@ -125,6 +125,37 @@ Cell maps need faces with two directions. A shoe, a helmet or a grip closes on i
 * It is meant for shapes like a foot, a head or a grip. Holes and thin arms make the net fold, which is an error. Only struts can follow it, not walls.
 * This is a beta feature: names and defaults may change. The shoe in the viewer is made with it: [examples/shoe.py](../examples/shoe.py).
 
+## Rows steered by points (beta)
+
+```python
+import fieldkit as fk
+
+plate = fk.box(100, 70, 6)
+top = lambda p: p[:, 2] > 2.9                                         # True for the triangles to use
+d = fk.steer(plate, [(-22, 0, 3, 1), (25, 12, 3, -.25)], where=top, align=False); print(d)
+net = d.net(5, stretch=2)                                             # four-sided cells of about 5 mm along the directions
+net.lattice(-6, .7, rim=1).save("steered.3mf")                        # struts from the top through to the underside
+```
+
+`steer` puts a direction on every place of a surface, flat or curved. The directions are as smooth as they can be, and turn only around single points. You choose these points and how the rows behave there:
+
+| Index | Rows around the point |
+|---|---|
+| `1` | fan out like spokes, with rings around them |
+| `.5` | bend around it like a hairpin |
+| `.25` | three rows meet instead of four |
+| `-.25`, `-.5` | five or six rows meet; the rows give way to both sides |
+
+* The indices on a closed body always add up to a fixed number: 2 for anything like a ball, 0 for a ring. An open surface whose edge the rows follow has such a number too: 1 for a disc or a sole. What your points leave over is placed for you, away from them. `d.points` lists all points, `d.added` says how many are not yours.
+* `guides` are rows (x, y, z, dx, dy, dz) that set a direction without a singular point. `align=False` lets rows meet open borders and sharp edges at any angle.
+* `net(size, stretch)` makes cells of an even size, also a size that changes, such as `anchors(...)`. A fan of even cells needs more spokes as it grows, so rows have to start somewhere: these are small irregular corners. With a larger `stretch` cells may grow instead, and fewer rows start.
+* A point with a positive index of .5 or more becomes a hub exactly there. At .25 or below it becomes a corner exactly there; in a test with 72 random points, 9 of 10 also had exactly the three or five rows, the others one more or less.
+* The net is the same kind as that of `wrap`, with `pick` and `lattice`. For a shoe with fans under heel and ball see `fan` in [examples/web_samples.py](../examples/web_samples.py).
+* `ways=2` gives lines for `fibres(body, d, ...)`, with .5 and -.5 as the smallest indices; inside a body the direction of the nearest surface point counts. The walls of fibres are ragged right at such a point.
+* Points that lie closer together than about four cells, or right on a sharp edge, can fold single cells. A warning tells.
+
+The directions follow [Crane et al. 2010](https://doi.org/10.1111/j.1467-8659.2010.01761.x) and [Knöppel et al. 2013](https://doi.org/10.1145/2461912.2462005), the net [Jakob et al. 2015](https://doi.org/10.1145/2816795.2818078); the code is our own.
+
 ## From a person to a part (beta)
 
 ```python

@@ -10,6 +10,7 @@
 #include "step.h"
 #include "flow.h"
 #include "phasor.h"
+#include "cells.h"
 using namespace fk;
 #ifdef __wasm__
 extern "C" int __cxa_thread_atexit(void (*)(void*), void*, void*) { return 0; }   // one thread that never ends
@@ -168,6 +169,8 @@ API void fk_fill(const int* dims, int ch, float* v, u8* known) { fill(dims, ch, 
 API void fk_scatter(u64 n, int ch, const double* points, const double* values, const double* box, const int* dims, int method, int near, double smooth, float* out) { Scatter(points, values, ch, n).run(box, dims, method, near, smooth, out); }
 
 API void fk_phasor(u64 n, const float* p, const float* k, const float* z, const float* b, const double* box, const int* dims, const float* want, const float* soft, double a, float* out) { Phasor{(size_t)n, p, k, z, b}.run(box, dims, want, soft, a, out); }
+// Places of even cells on a surface, see cells.h
+API void fk_cells(u64 n, const double* p, const double* m, const double* q, const double* h, const double* across, const double* stay, const u32* at, const u32* to, const u32* order, double* o, int rounds) { using V = Cells::V; auto v = [](const double* a) { return (const V*)a; }; Cells{(size_t)n, v(p), v(m), v(q), h, v(across), v(stay), at, to, order}.run((V*)o, rounds); }
 // Flow. One link for every step of a fluid point that ends at a border.
 API Flow* fk_flow_new(const int* dims, const u8* open, const int* wrap, u64 nl, const u32* at, const u8* dir, const u8* kind, const int* tag, const float* q, const float* value, const float* normals) { return new Flow(dims, open, wrap, nl, at, dir, kind, tag, q, value, normals); }
 API void fk_flow_free(Flow* f) { delete f; }

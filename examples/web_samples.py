@@ -1,5 +1,6 @@
 """Makes the designs shown in the web viewer:   PYTHONPATH=python python examples/web_samples.py web/public/designs [names]"""
 import math, sys
+import numpy as np
 from pathlib import Path
 import fieldkit as fk
 
@@ -190,6 +191,13 @@ def sole():
     return (fk.voronoi(room, cell, r, clip="conforming", relax=1, inset=.95) | fk.edges(room, 1.3, inset=.95).offset(r - .95)).color((.25, .52, .85)).named("Sole with anchor points")
 
 
+def fan():
+    """A sole whose rows of struts are steered by points. One point under the heel and one under the ball make the rows fan out, with rings around them; the solver places the four corners in between that this needs, and the rows follow the edge. The net lies on the curved underside, its other surface is the foot, with up to three layers of cells between. The slider sets the thickness of the struts. For elastic resin or powder. Nobody has printed or worn it."""
+    import shoe as S
+    foot = S.last(); points = [(34, 2, -29, 1), (190, -2, -22, 1)]; net = fk.steer(S.outside(foot), points, where=fk.plane("z", 9)).net(7.5, stretch=2.); room = lambda p: np.asarray(foot(p), float); inner = lambda p, n: p - foot.normals(p) * room(p)[:, None]
+    near = fk.minimum(*[fk.norm(fk.pos - fk.vector(*p[:3])) for p in points]); return net.lattice(inner, .9, layers=lambda p, n: np.clip(np.rint(room(p) / 9), 1, 3), rim=1.7).offset(fk.param("thicker", 0., min=-.2, max=.4, unit="mm")).color(fk.lift(WARM) + (fk.lift((.16, .50, .55)) - fk.lift(WARM)) * fk.ramp(near, 12, 48, smooth=True)).named("Sole steered by two points")
+
+
 def socket():
     """A socket for a below-knee prosthesis that lets the skin breathe, with a soft lattice between skin and shell. The openings of the shell follow its surface, shrink towards the parts that carry load, and close there. The Voronoi cells of the lattice sit on the middle of the gap, so every strut stands upright on the skin, between a fine net against the skin (orange) and one on the shell. Use Section across X to look inside. A demonstration, not a medical device."""
     x, y, z = fk.pos; leg = fk.cad(limb(LEG), name="limb"); leg = leg.subtract(fk.ellipsoid(24, 9, 9).rotate(-12, "x").move(0, -56, 190), smooth=14).subtract(fk.ellipsoid(30, 8, 16).move(0, 58, 196), smooth=14); gap, wall = 7., 3.2
@@ -291,8 +299,8 @@ def finger(parts=False):
     body = body | (ridge & ~fk.plane("x", 2)); w, p = wheels[0] | wheels[1], patches[0] | patches[1]; b = body.color(fk.where(w.field < 0, FOLLOWS, fk.where(p.field < 0, STRAIGHT, GREY))).named("Finger of an armoured glove"); return (b, [(at, (fk.cylinder(R, 60).rotate(90, "x").move(at, 0, .5) & ~fk.slab("y", -5, 5)) | q) for (at, R), q in zip(joints, patches)]) if parts else b
 
 
-PA, TPU = "Nylon PA12", "TPU 95A"; MESH = dict(insole=(.5, .08), pads=(.35, .05), shoe=(.6, .3), sole=(.5, .12), bike=(1., .15), saddle=(.3, .15), hand=(.4, .1), socket=(None, .08))   # mm: cells and accuracy of the mesh in the file, where the usual ones miss thin walls or need many triangles
-SAMPLES = {insole: "TPU 85A", pads: "TPU 85A", shoe: "TPU 85A", sole: "TPU 85A", socket: PA, cover: PA, brace: PA, knee: TPU, finger: TPU, hand: "TPU 85A", fibres: TPU, drone: PA, bike: "AlSi10Mg", saddle: "TPU 85A", wing: "PLA", bracket: "AlSi10Mg", bends: "AlSi10Mg", damper: "TPU 85A", silencer: "PLA", foot: TPU, exchanger: "AlSi10Mg", mouse: PA, armadillo: PA, head: TPU}   # and what they are made of, in the order of the menu
+PA, TPU = "Nylon PA12", "TPU 95A"; MESH = dict(insole=(.5, .08), pads=(.35, .05), shoe=(.6, .3), sole=(.5, .12), fan=(.6, .3), bike=(1., .15), saddle=(.3, .15), hand=(.4, .1), socket=(None, .08))   # mm: cells and accuracy of the mesh in the file, where the usual ones miss thin walls or need many triangles
+SAMPLES = {insole: "TPU 85A", pads: "TPU 85A", shoe: "TPU 85A", sole: "TPU 85A", fan: "TPU 85A", socket: PA, cover: PA, brace: PA, knee: TPU, finger: TPU, hand: "TPU 85A", fibres: TPU, drone: PA, bike: "AlSi10Mg", saddle: "TPU 85A", wing: "PLA", bracket: "AlSi10Mg", bends: "AlSi10Mg", damper: "TPU 85A", silencer: "PLA", foot: TPU, exchanger: "AlSi10Mg", mouse: PA, armadillo: PA, head: TPU}   # and what they are made of, in the order of the menu
 def around(name):
     """What is shown with a sample without being part of it"""
     if name == "bike": import bike_parts; return bike_parts.parts()

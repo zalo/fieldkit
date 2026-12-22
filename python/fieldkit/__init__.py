@@ -30,6 +30,7 @@ from .quads import wrap, Quads
 from .fit import anchors, morph, from_points, edges
 from . import foot, photos
 from .phasor import oriented_cells, fibres
+from .directions import steer
 from .conform import CellMap, cells_on, cells_between
 from .file import save, load, Document
 from .study import study, heat, effective, stress_colour, Material, material, MATERIALS

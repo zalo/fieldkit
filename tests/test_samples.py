@@ -74,6 +74,11 @@ def test_shoe(samples):
     b = samples.shoe(); foot = S.last(); m = b.mesh(.6); d = foot(m.verts); assert d.min() > -2.5 and m.pieces() == 1 and 180 < m.volume / 1000 < 330; assert (b.set(thicker=.3).mesh(.8).volume > 1.2 * b.mesh(.8).volume)
 
 
+def test_fan(samples):
+    """In one piece at both ends of the slider"""
+    b = samples.fan(); assert all(b.set(thicker=t).connections(h=.5).whole for t in (-.2, .4))
+
+
 def test_sole(samples):
     """One piece at both ends of the slider; more struts to the volume under heel and ball than under the arch"""
     b = samples.sole(); assert all(b.set(strut=s).connections(h=.35).whole for s in (.6, 1.4)); fill = lambda x: (b(np.random.default_rng(0).uniform((x - 14, -14, -14), (x + 14, 14, -4), (60000, 3)).astype("f4")) < 0).mean(); assert min(fill(28), fill(190)) > 1.4 * fill(100)

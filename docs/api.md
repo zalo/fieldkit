@@ -6,6 +6,7 @@ fieldkit 0.1.0. Written by `tools/api_docs.py` from the docstrings: do not edit 
 * [Loose pieces and thin necks](#loose-pieces-and-thin-necks)
 * [Checks for printing without supports](#checks-for-printing-without-supports)
 * [Lattices around a whole body (beta)](#lattices-around-a-whole-body-beta)
+* [Rows steered by points (beta)](#rows-steered-by-points-beta)
 * [Scans, anchor points and changes of shape (beta)](#scans-anchor-points-and-changes-of-shape-beta)
 * [Tree supports (beta)](#tree-supports-beta)
 * [Foams that carry themselves](#foams-that-carry-themselves)
@@ -388,6 +389,27 @@ border         edges at which cells are missing
   posts    struts straight through at every node of the net: much stiffer when pressed
   rim      radius of the band along open borders
   ```
+
+## Rows steered by points (beta)
+
+Names and defaults may change.
+
+### `steer`
+
+```text
+fk.steer(part, points=(), guides=(), where=None, align=True, ways=4, detail=None)
+```
+
+Directions on the surface of a body that turn around the points you give, and are as smooth as possible elsewhere.
+
+```text
+points   rows (x, y, z, index). 1: rows fan out from the point, with rings around it; .25: a corner where three rows meet; -.25: one where five meet; .5 and -.5: twice that. Multiples of 1 / ways
+guides   rows (x, y, z, dx, dy, dz): the direction wanted near a place, without a singular point
+where    only a part of the surface: a body, or a function of points that is below 0 inside, cuts it cleanly; a function that returns True and False picks triangles by their middle, for whole flat faces
+align    follow open borders and sharp edges
+ways     equal directions at each place: 4 for nets, 2 for fibres (then .5 and -.5 are the smallest), 1 for arrows
+detail   mm, triangle size of the surface; default 1/80 of the body
+```
 
 ## Scans, anchor points and changes of shape (beta)
 

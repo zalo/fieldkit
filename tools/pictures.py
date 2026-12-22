@@ -62,7 +62,7 @@ def hold(t, lo, hi):   # like swing, but it rests at both ends
 TILE = (560, 420)
 STILLS = {   # name: (design, options)
     n: (n, dict(size=TILE) | o) for n, o in dict(
-        insole=dict(at=(-62, 48)), pads=dict(at=(-62, 48)), shoe=dict(at=(-48, 26)), sole=dict(at=(-50, 48)), socket=dict(at=(-60, 24)), cover=dict(at=(-50, 12)), brace=dict(at=(-52, 26)), knee=dict(at=(-60, 14)), finger=dict(at=(-50, 22)), hand=dict(at=(-72, 18)), fibres=dict(at=(-55, 28)),
+        insole=dict(at=(-62, 48)), pads=dict(at=(-62, 48)), shoe=dict(at=(-48, 26)), sole=dict(at=(-50, 48)), fan=dict(at=(-50, 58)), socket=dict(at=(-60, 24)), cover=dict(at=(-50, 12)), brace=dict(at=(-52, 26)), knee=dict(at=(-60, 14)), finger=dict(at=(-50, 22)), hand=dict(at=(-72, 18)), fibres=dict(at=(-55, 28)),
         drone=dict(at=(-58, 32), fit=dict(block=100)), bike=dict(at=(-62, 14)), saddle=dict(at=(-52, 34)), wing=dict(at=(-76, 20)), bracket=dict(at=(-62, 22), cut=("y", .07)), bends=dict(at=(-55, 30)), damper=dict(at=(-52, 20), set=dict(open=0)), silencer=dict(at=(-72, 24), set=dict(open=170)), foot=dict(at=(-55, 16)), exchanger=dict(at=(-55, 28), cut=("y", .5)), mouse=dict(at=(-50, 34)), armadillo=dict(at=(-70, 12)),
     ).items()
 } | {"contour": (contour, dict(size=TILE, at=(-62, 34))), "cooler": (cooler, dict(size=(720, 420), at=(-62, 26), cut=("y", .5))), "social": ("bends", dict(size=(1280, 640), at=(-55, 26), margin=.08, ground=(20, 23, 26)))}   # social: for links to the site, and Settings > Social preview on GitHub
