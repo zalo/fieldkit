@@ -2,7 +2,7 @@
 
     s = fk.supports(part); print(s)                          # trees below everything that hangs over
     print(s.check())                                         # what still would not print
-    fk.save("part.3mf", part, s.body)                      # two objects; give the supports one wall and no filling
+    s.save("part.3mf")                                     # for PrusaSlicer: one object, whose supports have their own settings
 
 The part is only asked for its distance, so that CAD, meshes and lattices are all treated alike. One grid of distances keeps branches of every thickness clear of the part, a smooth union rounds the forks, and the gap is the part grown by a distance. Where the branches run is a search from top to bottom, layer by layer."""
 import math
@@ -15,22 +15,46 @@ class Supports:
 
     body      the supports, with the gap to the part, as a body of its own
     joined    the same without the gap, for checks together with the part
+    contact   only the dense layer right below the part, as a body, or None
     tips      points (n, 3) of the part that are held
+    sway      how far the top of each tree gives way, in mm, when it is pushed sideways with 1 N (PLA, printed with one wall), largest first
     feet, stands   number of trees on the plate, and of those that stand on the part
-    check()   fk.printable for the part with its supports"""
-    def __init__(s, part, angle, lean, spacing, tip, grow, most, gap, side, pad, blend, plate, within, px, h, wall, roof):
-        s.part, s.angle, s.tip, s.grow, s.most, s.gap, s.side, s.plate = part, angle, tip, grow, most, gap, side, plate; e = part.extent(); size = e[1] - e[0]
+    check()   fk.printable for the part with its supports
+    save()    a file for PrusaSlicer, with settings"""
+    def __init__(s, part, angle, lean, spacing, tip, grow, most, gap, side, pad, blend, plate, within, px, h, wall, roof, contact, foot, sway):
+        s.part, s.angle, s.tip, s.grow, s.most, s.gap, s.side, s.plate, s.foot = part, angle, tip, grow, most, gap, side, plate, foot; e = part.extent(); size = e[1] - e[0]
         s.mesh = part.mesh(h or max(.6, float(size.max()) / 300)); s.px = float(px or max(1., (float(np.prod(size + 24)) / 8e6) ** (1 / 3))); s.floor = float(s.mesh.verts[:, 2].min()); s.tips = s._tips(angle, spacing, within)
         s._cones(pad)
         if len(s.tips): s._space(); s._reach(math.tan(math.radians(lean)) * s.px); s._route()
         if not len(s.tips): raise ValueError("no supports: nothing leans further than " + f"{angle:g} degrees" + (" inside `within`" if within is not None else "") + (" and has a free way to the plate" if plate else ""))
-        s._settle(40); t, inner, box = s._solid(blend); full = t & box
+        s._thicken(sway); s._settle(40); t, inner, box = s._solid(blend); full = t & box
         if wall is not None: full = full - (inner.offset(-wall) - part.offset(gap + roof))   # hollow, open at the plate, and closed by a roof where it holds the part
+        s.trees = full - part.offset(gap); s.contact = None
+        if contact:   # what lies within this height straight below the part, around the tips: a closed sheet, and nothing beside or above the part
+            under = (part.offset(-.4).move(0, 0, -contact - gap - .4) & s._balls(.75 * spacing) & box) - part.offset(.5 * gap); s.contact = (under - part.offset(gap)).named("Contact layer"); full = full | under
         s.joined = full.named("Supports"); s.body = (full - part.offset(gap)).named("Supports")
         w = wall.node.attrs.get("value") if hasattr(wall, "node") else wall
         if isinstance(w, (int, float)): s.joined._cell = s.body._cell = .7 * float(w)   # cells that show walls this thin, for files and pictures
         c = s.body._cell or max(.3, float(size.max()) / 400); s.body = s.body.apart(s.body.mesh(c).pieces()); s.body._cell = c   # trees are separate on purpose: files say how many
     def __repr__(s): return f"<tree supports (beta): {len(s.tips):,} tips, {s.feet:,} feet on the plate" + (f", {s.stands:,} on the part" if s.stands else "") + ">"
+    def save(s, path, h=None, speed=None, contact_extruder=None):
+        """A 3MF file for PrusaSlicer (2.x and 3): one object of two or three parts, which therefore stay together. The supports print with one wall, without filling, top or bottom; the contact layer is solid; the slicer's own supports are off. Everything else comes from your profile. Returns the number of bytes.
+
+        h        size of the cells of the meshes, in mm: a number for all, or (part, supports)
+        speed    of the walls of the supports, in mm/s (None: as in your profile)
+        contact_extruder   number of the extruder or filament for the contact layer, such as one that does not stick to the part"""
+        from . import native as N
+        from .file import MODEL, ROOT, TYPES, _meta
+        from xml.sax.saxutils import quoteattr
+        h = h if isinstance(h, (tuple, list)) else (h, h); parts = [(s.part.name or "Part", s.part, h[0], {})]; fast = {} if speed is None else {k: f"{speed:g}" for k in ("perimeter_speed", "external_perimeter_speed", "small_perimeter_speed")}
+        parts.append(("Supports", s.trees, h[1] or s.body._cell, dict(perimeters=1, fill_density="0%", top_solid_layers=0, bottom_solid_layers=0, top_solid_min_thickness=0, bottom_solid_min_thickness=0, extra_perimeters=0, ensure_vertical_shell_thickness="disabled") | fast))
+        if s.contact is not None: parts.append(("Contact layer", s.contact, min(.25, h[1] or .25), dict(perimeters=1, fill_density="100%", top_solid_layers=0, bottom_solid_layers=0) | ({} if contact_extruder is None else dict(extruder=int(contact_extruder)))))
+        V, T, x, n, k = [], [], [], 0, 0; esc = lambda v: quoteattr(str(v)); row = lambda kind, d: "".join(f'  <metadata type="{kind}" key={esc(a)} value={esc(b)}/>\n' for a, b in d.items())
+        for name, b, c, keys in parts:
+            m = b._file_mesh(c) if b is s.part else _whole(b.mesh(c or .3)); V.append(np.asarray(m.verts, "f4")); T.append(np.asarray(m.tris, "u4") + n); n += len(m.verts); x.append(f' <volume firstid="{k}" lastid="{k + len(m.tris) - 1}">\n' + row("volume", dict(name=name, volume_type="ModelPart", matrix="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1") | keys) + " </volume>\n"); k += len(m.tris)
+        name = s.part.name or "Part"; config = '<?xml version="1.0" encoding="UTF-8"?>\n<config>\n<object id="1" instances_count="1">\n' + row("object", dict(name=name, support_material=0)) + "".join(x) + "</object>\n</config>\n"; types = dict(TYPES) | {"config": "text/xml"}
+        model = {"path": ROOT, "xmlns": {"slic3rpe": "http://schemas.slic3r.org/3mf/2017/06"}, "attrs": {"unit": "millimeter", "xml:lang": "en-US"}, "metadata": [{"name": "slic3rpe:Version3mf", "value": "1"}, {"name": "Title", "value": name}], "resources": [{"id": 1, "kind": "mesh", "attrs": {"type": "model", "name": name}, "vertices": 0, "triangles": 1}], "build": [{"objectid": 1}]}
+        return N.write({"models": [model], "parts": [{"path": "/Metadata/Slic3r_PE_model.config", "data": 2}], "rels": [{"source": "/", "id": "rel0", "type": MODEL, "target": ROOT}], "types": {"defaults": types, "overrides": {}}}, [np.concatenate(V), np.concatenate(T), config.encode()], path=path)
     def check(s, **options):
         """What still would not print, see fk.printable. The gap is left out, because the first layer above it is meant to sag onto the supports."""
         from .printing import printable
@@ -114,6 +138,31 @@ class Supports:
         for q, k in enumerate(e):
             if start[q] - p[q, 2] > .3: nodes.append(tuple(p[q])); down.append(-1); long.append(long[k] + start[q] - p[q, 2]); rad.append(min(s.most, max(rad[k], s.tip + s.grow * long[-1]))); down[k] = len(nodes) - 1
 
+    def _trees(s):
+        """Number of the lowest node below every node"""
+        root = np.where(s.down < 0, np.arange(len(s.down)), s.down)
+        while (root[root] != root).any(): root = root[root]
+        return root
+
+    def _thicken(s, sway):
+        """How far the top of every tree gives way, as a bent tube with one wall of 0.45 mm; trees that give way too much get thicker towards the bottom"""
+        root = s._trees(); s.sway = []; most = 0. if sway is None else float(sway)
+        for q in np.unique(root):
+            k = np.flatnonzero(root == q); top = k[s.p[k, 2].argmax()]; way = [top]
+            while s.down[way[-1]] >= 0: way.append(s.down[way[-1]])
+            z = s.p[way, 2]; high = z[0] - z; dz = -np.diff(z); g = (s.p[k, 2].max() - s.p[k, 2]) / max(high[-1], 1e-9)
+            def gives(f): r = s.r[way] * (1 + (f - 1) * high / max(high[-1], 1e-9)); i = np.pi / 4 * (r ** 4 - np.maximum(r - .45, 0) ** 4); m = high ** 2 / (2400 * i); return float((dz * (m[1:] + m[:-1]) / 2).sum())
+            f = 1.
+            if most:
+                while gives(f) > most and f < 2: f *= 1.05
+            s.sway.append(gives(f)); s.r[k] *= 1 + (f - 1) * g
+        s.sway = np.sort(s.sway)[::-1]
+
+    def _balls(s, r):
+        """Balls around all tips"""
+        from .cad import beams
+        n = len(s.tips); return beams(np.r_[s.tips, s.tips - [0, 0, .01]], np.c_[np.arange(n), np.arange(n) + n], float(r))
+
     def _settle(s, rounds):
         """Smooth the branches and push them off the part, along the gradient of its field"""
         has = s.down >= 0; ups = np.zeros(len(s.p)); np.add.at(ups, s.down[has], 1); fixed = (ups == 0) | (~has & (s.p[:, 2] > s.lo[2] + .5 * s.px)); i, j = np.where(has)[0], s.down[has]
@@ -137,6 +186,10 @@ class Supports:
         from .shapes import box
         (p, a, r), (_, b, _) = s._beams(); lo, hi = s.mesh.verts.min(0).astype(float) - 40, s.mesh.verts.max(0).astype(float) + 40; lo[2] = s.floor; k = s.pad > 0; n = int(k.sum())
         if n: q = s.pad[k]; a = np.concatenate([a.reshape(-1, 2), np.c_[np.arange(n), np.arange(n) + n] + len(p)]); p, r = np.concatenate([p, s.tips[k] - q[:, None] * [0, 0, .7], s.start[k]]), np.concatenate([r, q, np.full(n, s.tip)])   # what reaches into the part is cut away with the gap
+        if s.foot:   # trees spread at the plate, as far as the part leaves room
+            e = np.flatnonzero((s.down < 0) & (s.p[:, 2] <= s.floor + .1)); u = np.minimum(s.foot, s.part(s.p[e] * [1, 1, 0] + [0, 0, s.floor + .2]) - s.r[e] - s.side); e, u = e[u > .3], u[u > .3]; m = len(e)
+            if m:   # low caps of 45 degrees, from balls that sit below the plate
+                a = np.concatenate([a.reshape(-1, 2) + 2 * m, np.c_[np.arange(m), np.arange(m) + m]]); b = b + 2 * m; low, up = s.p[e].copy(), s.p[e].copy(); low[:, 2] = s.floor - s.r[e] - u; up[:, 2] = s.floor + .5 * u; p, r = np.concatenate([low, up, p]), np.concatenate([2 ** .5 * (s.r[e] + u), s.r[e], r])
         def join(r): t = beams(p, a, r) if len(a) else None; u = beams(p, b, r) if len(b) else None; return u if t is None else t if u is None else t.union(u, smooth=blend) if blend else t | u
         t = inner = join(r)
         if n > 1:   # cavities of cones end halfway to the next one, or they would run together under a roof too wide to print
@@ -145,7 +198,15 @@ class Supports:
         return t, inner, box(*(hi - lo).tolist()).move(*((hi + lo) / 2).tolist())   # nothing below the plate
 
 
-def supports(part, angle=45., lean=40., spacing=3.5, tip=.4, pad=2.2, gap=.2, side=.8, most=4., grow=.035, blend=2., wall=None, roof=.8, plate=False, within=None, pixel=None, h=None):
+def _whole(m):
+    """A mesh without crumbs below 1 mm3"""
+    from .mesh import Mesh
+    r, lab = m.shells(); lab = np.asarray(lab); small = np.flatnonzero(np.asarray(r)[:, 0] < 1.) if len(r) else []; t = m.tris[~np.isin(lab[m.tris[:, 0]], small)]
+    if not len(t): return m
+    u, i = np.unique(t, return_inverse=True); return Mesh(m.verts[u], i.reshape(-1, 3).astype("u4"), m.h)
+
+
+def supports(part, angle=45., lean=40., spacing=3.5, tip=.4, pad=2.2, gap=.2, side=.8, most=4., grow=.035, blend=2., wall=None, roof=.8, plate=False, within=None, pixel=None, h=None, contact=.6, foot=3., sway=3.):
     """Tree supports below everything that hangs over, for printing by extrusion of filament. Beta: names and defaults may change; nothing was printed yet.
 
     angle    how far a surface may lean from upright without support, in degrees
@@ -156,12 +217,15 @@ def supports(part, angle=45., lean=40., spacing=3.5, tip=.4, pad=2.2, gap=.2, si
     blend    width of the rounding at forks (0: none)
     wall     thickness of the wall of hollow supports, in mm, or a parameter (None: solid). They are open at the plate; what is thinner than two walls stays solid
     roof     thickness of the top of hollow supports below the part, in mm
+    contact  height of the dense layer between supports and part, in mm (0: none). Without it the part rests on pads with small gaps between them
+    foot     by how much trees spread at the plate, in mm, where the part leaves room (0: not at all)
+    sway     by how much the top of a tree may give way when pushed sideways with 1 N, in mm; trees that would give way more get thicker, at most twice as thick (None: as they are). Computed for PLA with one wall
     plate    True: only trees that reach the plate, nothing that stands on the part or is locked in inside it
     within   a body: support only what lies inside it
     pixel, h size of the cells for the search and of the mesh that finds the overhangs, in mm
 
     The part prints along +z and stands on its lowest point; turn it before. Returns fk.Supports with .body. The branches are laid out for the present values of the parameters: call it again after a change."""
     if not 0 < angle < 90 or not 0 < lean < 70: raise ValueError("angle lies between 0 and 90 degrees, lean between 0 and 70")
-    if min(spacing, tip, most) <= 0 or min(gap, side, pad, blend, grow) < 0: raise ValueError("spacing, tip and most are above 0, and the other lengths not below")
+    if min(spacing, tip, most) <= 0 or min(gap, side, pad, blend, grow, contact, foot) < 0 or sway is not None and sway <= 0: raise ValueError("spacing, tip, most and sway are above 0, and the other lengths not below")
     if isinstance(wall, (int, float)) and wall <= 0: raise ValueError("wall is above 0, or None for solid supports")
-    return Supports(body(part), angle, lean, spacing, tip, grow, max(most, tip), gap, side, pad, blend, plate, None if within is None else body(within), pixel, h, wall, roof)
+    return Supports(body(part), angle, lean, spacing, tip, grow, max(most, tip), gap, side, pad, blend, plate, None if within is None else body(within), pixel, h, wall, roof, contact, foot, sway)

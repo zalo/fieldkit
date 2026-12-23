@@ -484,7 +484,7 @@ Names and defaults may change. Nothing was printed to confirm them.
 ### `supports`
 
 ```text
-fk.supports(part, angle=45.0, lean=40.0, spacing=3.5, tip=0.4, pad=2.2, gap=0.2, side=0.8, most=4.0, grow=0.035, blend=2.0, wall=None, roof=0.8, plate=False, within=None, pixel=None, h=None)
+fk.supports(part, angle=45.0, lean=40.0, spacing=3.5, tip=0.4, pad=2.2, gap=0.2, side=0.8, most=4.0, grow=0.035, blend=2.0, wall=None, roof=0.8, plate=False, within=None, pixel=None, h=None, contact=0.6, foot=3.0, sway=3.0)
 ```
 
 Tree supports below everything that hangs over, for printing by extrusion of filament. Beta: names and defaults may change; nothing was printed yet.
@@ -498,6 +498,9 @@ most     largest radius of a branch;  grow: radius added per mm below the tip
 blend    width of the rounding at forks (0: none)
 wall     thickness of the wall of hollow supports, in mm, or a parameter (None: solid). They are open at the plate; what is thinner than two walls stays solid
 roof     thickness of the top of hollow supports below the part, in mm
+contact  height of the dense layer between supports and part, in mm (0: none). Without it the part rests on pads with small gaps between them
+foot     by how much trees spread at the plate, in mm, where the part leaves room (0: not at all)
+sway     by how much the top of a tree may give way when pushed sideways with 1 N, in mm; trees that would give way more get thicker, at most twice as thick (None: as they are). Computed for PLA with one wall
 plate    True: only trees that reach the plate, nothing that stands on the part or is locked in inside it
 within   a body: support only what lies inside it
 ```
@@ -513,10 +516,23 @@ Tree supports of a part, made by fk.supports.
 ```text
 body      the supports, with the gap to the part, as a body of its own
 joined    the same without the gap, for checks together with the part
+contact   only the dense layer right below the part, as a body, or None
 tips      points (n, 3) of the part that are held
+sway      how far the top of each tree gives way, in mm, when it is pushed sideways with 1 N (PLA, printed with one wall), largest first
 feet, stands   number of trees on the plate, and of those that stand on the part
 check()   fk.printable for the part with its supports
+save()    a file for PrusaSlicer, with settings
 ```
+
+* **`.save`** `(path, h=None, speed=None, contact_extruder=None)`
+
+  A 3MF file for PrusaSlicer (2.x and 3): one object of two or three parts, which therefore stay together. The supports print with one wall, without filling, top or bottom; the contact layer is solid; the slicer's own supports are off. Everything else comes from your profile. Returns the number of bytes.
+
+  ```text
+  h        size of the cells of the meshes, in mm: a number for all, or (part, supports)
+  speed    of the walls of the supports, in mm/s (None: as in your profile)
+  contact_extruder   number of the extruder or filament for the contact layer, such as one that does not stick to the part
+  ```
 
 * **`.check`** `(**options)`
 

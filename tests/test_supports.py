@@ -47,7 +47,28 @@ def test_lattice_and_mesh():
     g = fk.gyroid(12, 1.2) & fk.sphere(20); s = fk.supports(g, plate=True); assert not s.stands and area(s.check()) < area(fk.printable(g, how="layers", angle=50)); m = fk.sphere(15).mesh(1.); assert fk.supports(fk.mesh(m.verts, m.tris)).feet
 
 
+def test_contact_layer(solid):
+    """A sheet right below the part: it closes the gaps between the pads, keeps its distance, and does not reach above the part"""
+    c = solid.contact; p = cloud(c, 400000); p = p[c(p) < 0]; d = arch()(p); assert d.min() > .2 - 1e-4 and d.max() < 1.1; assert (arch()(p + [0, 0, 1.3]) < 1e-3).all()
+    q = np.random.default_rng(1).uniform((-19, -11.5, 41.5), (29, 11.5, 41.5), (4000, 3)); q = q[arch()(q) > .25]; bare = fk.supports(arch(), contact=0); assert (solid.body(q) < 0).mean() > .96 and bare.contact is None and (bare.body(q) < 0).mean() < .9
+
+
+def test_feet_and_sway():
+    a, b = fk.supports(arch(), foot=0, sway=None), fk.supports(arch(), foot=3, sway=2.); assert a.sway[0] > 3 and b.sway[0] <= 2.01 and len(a.sway) == a.feet + a.stands
+    low = lambda s, z: (s.body & fk.box(200, 200, .4).move(0, 0, z)).mesh(.2).volume; assert low(b, .3) > 1.5 * low(b, 5) and not b.check().counts["island"]
+
+
+def test_file_for_the_slicer(tmp_path, solid):
+    """One object whose parts cover all triangles, each with its own settings"""
+    import re, zipfile
+    f = tmp_path / "s.3mf"; assert solid.save(f, h=.6, speed=40, contact_extruder=2) == f.stat().st_size; z = zipfile.ZipFile(f); x = z.read("Metadata/Slic3r_PE_model.config").decode(); m = z.read("3D/3dmodel.model").decode(); n = m.count("<triangle "); r = [tuple(map(int, q)) for q in re.findall(r'firstid="(\d+)" lastid="(\d+)"', x)]
+    assert len(r) == 3 and r[0][0] == 0 and r[-1][1] == n - 1 and all(a[1] + 1 == b[0] for a, b in zip(r, r[1:])) and m.count("<object ") == 1 and "slic3rpe:Version3mf" in m; part, trees, sheet = x.split("<volume ")[1:]
+    assert 'key="perimeters"' not in part and 'key="perimeters" value="1"' in trees and 'key="fill_density" value="0%"' in trees and 'key="perimeter_speed" value="40"' in trees and 'key="fill_density" value="100%"' in sheet and 'key="extruder" value="2"' in sheet
+    b = fk.load(f).body.box(); assert np.allclose(b[0][:2], np.minimum(arch().box()[0], solid.body.box()[0])[:2], atol=.3)
+
+
 def test_mistakes():
     with pytest.raises(ValueError, match="no supports"): fk.supports(fk.box(10))
     with pytest.raises(ValueError, match="angle"): fk.supports(arch(), angle=95)
     with pytest.raises(ValueError, match="wall"): fk.supports(arch(), wall=-1)
+    with pytest.raises(ValueError, match="sway"): fk.supports(arch(), sway=0)

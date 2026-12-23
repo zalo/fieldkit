@@ -49,7 +49,8 @@ import fieldkit as fk
 part = fk.box(40, 20, 6).move(0, 0, 27) | fk.box(8, 20, 30).move(-16, 0, 15)
 trees = fk.supports(part, wall=.45); print(trees)           # hollow, with a wall of one line; without wall= they are solid
 print(trees.check())                                        # what would still not print
-fk.save("part.3mf", part, trees.body)
+fk.save("part.3mf", part, trees.body)                       # two objects, for any program
+fk.supports(part).save("for_prusaslicer.3mf")               # solid ones, with settings for the slicer
 ```
 
 * These are what slicers call organic supports: round branches with smooth forks. A sample is in the viewer: `trees` in [examples/web_samples.py](../examples/web_samples.py).
@@ -57,8 +58,12 @@ fk.save("part.3mf", part, trees.body)
 * `wall` makes the supports hollow. It can be a parameter. They are open at the plate, and closed by a `roof` under the part. Twigs thinner than two walls stay solid. Leave `h` out when you save: thin walls need small cells, and `supports` has chosen them.
 * `gap` lies between supports and part: about one layer. `pad=0` leaves the pads out, which is easier to remove but holds less. `plate=True` drops trees that would stand on the part or be locked in inside it; what they held then hangs free. `within=` limits supports to a region.
 * The part prints along +z and stands on its lowest point, so turn it before. The branches are laid out for the present values of the parameters: call `supports` again after a change.
-* In the slicer the supports are an object of their own; switch the supports of the slicer off. For filament, take solid ones and print them with one wall and no filling: the slicer then makes them hollow itself, with less material (23 g against 32 g with `wall=.45` in one test). `wall` is for resin and powder, and for files that must hold the final shape.
-* This is a beta feature: names and defaults may change, and nothing was printed yet. Slicers also give their own supports slower first layers, special contact layers and other speeds, which these do not have. For plain filament prints they are the safer choice.
+* A dense sheet of `contact=.6` mm lies between supports and part. In a test it held 97 % of the underside instead of the 65 % that pads alone reach. `trees.contact` is this sheet alone, for example for a second material. It ends where the part gets steep.
+* Trees spread at the plate by `foot`, and get up to twice as thick where their top would give way by more than `sway` mm under a sideways push of 1 N. `trees.sway` tells how much each one gives way. This is a formula for bent tubes of PLA; how well they stick to your plate is not in it.
+* For filament take solid supports and `trees.save(path)`: a file for PrusaSlicer in which figure and supports are one object, so that they stay together, and the supports carry their own settings: one wall, no filling, a solid contact layer, the slicer's own supports off. `speed=` slows their walls, `contact_extruder=` gives the contact layer to another filament. Checked by slicing with PrusaSlicer 3.0.0-beta1; version 2 should read the same file, but that and `contact_extruder` were not tried. For other slicers save two objects and set this by hand.
+* `wall` is for resin and powder, and for files that must hold the final shape.
+* Sliced with the same profile, a figure of 10 cm took 39.7 g and 2 h 31 min with these supports, 43.2 g and 2 h 32 min with the organic supports of PrusaSlicer. A small arch took 18.4 g against 18.1 g, and 70 against 62 minutes.
+* This is a beta feature: names and defaults may change, and nothing was printed yet. For plain filament prints the supports of your slicer are proven, and these are not.
 
 ## Export for CAD programs and machines
 

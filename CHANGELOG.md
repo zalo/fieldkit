@@ -11,6 +11,7 @@ First public version.
 * Lattices: minimal surfaces, struts, honeycombs, Voronoi and adaptive surfaces, cells that follow one or several CAD faces, openings and ribs on any surface, fibres along free directions, spoked hinges and auxetic sheets.
 * `make_lattice`: 27 lattices (minimal surfaces, struts, honeycombs, foams, noise), each as solid, inverse, thin wall and twin (`LATTICES` lists them).
 * Zones of different density, wall or colour inside one lattice.
+* Beta: `supports` grows organic tree supports under any body, solid or hollow with a thin wall, with a dense contact layer, spread feet, trunks sized by how far they give way, and a file with settings for PrusaSlicer (`supports(part).save`).
 * Beta: `steer`: directions on any surface that turn around points you place, and nets of cells, struts or fibres along them.
 * Studies: stress, heat, effective stiffness, air and liquid flow, topology optimisation, grading by load.
 * Stress studies and topology optimisation on a graphics card, in Python with `pip install "fieldkit[gpu]"` and in the browser with `solveAsync`. Every result from the card is checked in double precision by the processor.
@@ -22,7 +23,6 @@ First public version.
 * Beta: from a person to a part. `anchors` sets sizes at points, `from_points` makes a body from a scan, `morph` changes a shape so that marks land on marks, `foot` measures a foot and fits a last to it, `photos` makes the scan from pictures, and `examples/custom_shoe.py` does all of it.
 * `edges` runs struts along sharp edges. `Mesh.read`, `Mesh.repair` and `simplify(count=)`; meshes are read and saved as PLY and OBJ, too.
 * Beta: `wrap` lays a net of four-sided cells around a whole body, such as a foot, a head or a grip, from CAD or a scan, and builds layers of struts on it.
-* Beta: `supports` grows tree supports under any body, solid or hollow with a thin wall.
 * Large parts split into prints with matching seams.
 * `thickness` finds thin walls in large parts, and `preview` draws them whole. Before, walls thinner than half a cell of the preview were passed over.
 * `save(..., fittings=)`: bodies that are shown with a design without being part of it, such as the wheels around a frame. The viewer has a button for them.
